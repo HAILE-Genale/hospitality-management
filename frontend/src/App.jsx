@@ -62,9 +62,19 @@ function App() {
         const res = await fetch(`${API_BASE}?action=me`, { credentials: 'same-origin' });
         if (res.ok) {
           const data = await res.json();
-          if (data.user) setUser(normalizeUser(data.user));
+          if (data.user) {
+            setUser(normalizeUser(data.user));
+            return;
+          }
         }
-      } catch { /* server unreachable; keep local session */ }
+        localStorage.removeItem('hospitality_auth');
+        setIsAuthenticated(false);
+        setUser(null);
+      } catch {
+        localStorage.removeItem('hospitality_auth');
+        setIsAuthenticated(false);
+        setUser(null);
+      }
     })();
   }, [isAuthenticated]);
 

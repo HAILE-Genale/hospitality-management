@@ -1,0 +1,12 @@
+Options -Indexes
+
+# The application's document root is the public/ folder. Redirect the friendly
+# URLs (e.g. /hospitality-management/delivery) into the /public/ base so the
+# React Router basename stays consistent and no routes fall through as 404s.
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/hospitality-management/public(/|$)
+RewriteRule ^(.*)$ /hospitality-management/public/$1 [R,L]
+
+# Do not let the browser permanently cache this redirect - a cached 301 can
+# keep serving stale targets after an update.
+Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"

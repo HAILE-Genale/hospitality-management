@@ -20,18 +20,19 @@ import {
 } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { to: '/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard',       roles: null },
-  { to: '/pos',          icon: <Monitor size={18} />,         label: 'POS System',      roles: ['admin','manager','cashier'] },
-  { to: '/hotel',        icon: <BedDouble size={18} />,       label: 'Hotel Rooms',     roles: ['admin','manager'] },
-  { to: '/kitchen',      icon: <ChefHat size={18} />,         label: 'Kitchen Display', roles: ['admin','manager','kitchen'] },
-  { to: '/delivery',     icon: <Truck size={18} />,           label: 'Delivery',        roles: ['admin','manager','driver'] },
-  { to: '/reports',      icon: <FileBarChart size={18} />,    label: 'Reports',         roles: ['admin','manager'] },
-  { to: '/menu-manager', icon: <UtensilsCrossed size={18} />, label: 'Menu Manager',    roles: ['admin','manager'] },
+  { to: '/staff/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard',       roles: null },
+  { to: '/staff/pos',          icon: <Monitor size={18} />,         label: 'POS System',      roles: ['admin','manager','cashier'] },
+  { to: '/staff/hotel',        icon: <BedDouble size={18} />,       label: 'Hotel Rooms',     roles: ['admin','manager'] },
+  { to: '/staff/kitchen',      icon: <ChefHat size={18} />,         label: 'Kitchen Display', roles: ['admin','manager','kitchen'] },
+  { to: '/staff/delivery',     icon: <Truck size={18} />,           label: 'Delivery',        roles: ['admin','manager','driver'] },
+  { to: '/staff/my-deliveries', icon: <Truck size={18} />,          label: 'My Deliveries',   roles: ['driver'] },
+  { to: '/staff/reports',      icon: <FileBarChart size={18} />,    label: 'Reports',         roles: ['admin','manager'] },
+  { to: '/staff/menu-manager', icon: <UtensilsCrossed size={18} />, label: 'Menu Manager',    roles: ['admin','manager'] },
 ];
 
 const SYSTEM_ITEMS = [
-  { to: '/users',    icon: <Users size={18} />,    label: 'User Management', roles: ['admin'] },
-  { to: '/settings', icon: <Settings size={18} />, label: 'Settings',        roles: ['admin','manager'] },
+  { to: '/staff/users',    icon: <Users size={18} />,    label: 'User Management', roles: ['admin'] },
+  { to: '/staff/settings', icon: <Settings size={18} />, label: 'Settings',        roles: ['admin','manager'] },
 ];
 
 const SidebarItem = ({ to, icon, label, collapsed }) => (
@@ -101,13 +102,13 @@ const AppLayout = ({ user, onLogout }) => {
   const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User';
 
   return (
-    <div style={{
+    <div className="app-shell" style={{
       display: 'flex', height: '100dvh', overflow: 'hidden',
       background: 'var(--background)',
     }}>
 
       {/* ── Sidebar ── */}
-      <aside style={{
+      <aside className="app-sidebar" style={{
         width: collapsed ? 60 : 240,
         height: '100%',
         background: 'var(--surface)',
@@ -249,10 +250,10 @@ const AppLayout = ({ user, onLogout }) => {
       </aside>
 
       {/* ── Main ── */}
-      <main style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', overflow: 'auto', minWidth: 0 }}>
+      <main className="app-main" style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', overflow: 'auto', minWidth: 0 }}>
 
         {/* Top Header */}
-        <header style={{
+        <header className="app-topbar" style={{
           background: 'var(--surface)',
           borderBottom: '1px solid var(--surface-border)',
           padding: '0 20px',
@@ -297,7 +298,7 @@ const AppLayout = ({ user, onLogout }) => {
             <div style={{ width: 1, height: 20, background: 'var(--surface-border)', margin: '0 4px' }} />
 
             {/* User avatar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="app-user-chip" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {user?.name || 'Administrator'}
@@ -320,7 +321,7 @@ const AppLayout = ({ user, onLogout }) => {
         </header>
 
         {/* Page Content */}
-        <div style={{ flexGrow: 1, overflowY: 'auto', padding: '20px' }}>
+        <div className="app-content" style={{ flexGrow: 1, overflowY: 'auto', padding: '20px' }}>
           <Outlet />
         </div>
       </main>

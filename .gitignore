@@ -1,1 +1,17 @@
 .env
+
+node_modules/
+logs/
+
+# Runtime uploads (keep the directory's access rules)
+public/uploads/*
+!public/uploads/.htaccess
+
+# Build output
+frontend/dev-dist/
+public/assets/
+public/sw.js
+public/workbox-*.js
+
+# Composer installer bootstrap
+composer-setup.php

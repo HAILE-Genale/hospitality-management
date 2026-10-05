@@ -32,6 +32,13 @@ const Dashboard = ({ user }) => {
 
   const fmt = (n) => Number(n || 0).toLocaleString();
 
+  if (error) {
+    return (
+      <div style={{ height: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)' }}>
+        <p>Error loading dashboard: {error}</p>
+      </div>
+    );
+  }
   if (loading) {
     return (
       <div style={{ height: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

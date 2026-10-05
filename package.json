@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "qrcode.react": "^4.2.0",
+    "react-qr-code": "^2.2.0"
+  }
+}

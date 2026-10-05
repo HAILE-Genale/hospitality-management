@@ -1,0 +1,142 @@
+/* ═══════════════════════════════════════════════════════════════
+   WHY US — Feature highlights section with 4 key benefits
+   ═══════════════════════════════════════════════════════════════ */
+
+.why-us-section {
+  padding: 80px 32px;
+  background: var(--background);
+}
+
+.why-us-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+/* Header section */
+.why-us-header {
+  text-align: center;
+  margin-bottom: 56px;
+}
+
+/* Section badge */
+.why-us-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold-muted);
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 16px;
+  font-size: 0.72rem;
+  color: #D4AF37;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Main title */
+.why-us-title {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Gold accent in title */
+.why-us-accent {
+  color: #D4AF37;
+}
+
+/* Features grid */
+.why-us-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+}
+
+/* Individual feature card */
+.feature-card {
+  text-align: center;
+  padding: 12px;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-4px);
+}
+
+/* Icon container */
+.feature-icon-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 1px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  transition: transform 0.3s ease;
+}
+
+.feature-card:hover .feature-icon-box {
+  transform: scale(1.05);
+}
+
+/* Feature title */
+.feature-title {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+
+/* Feature description */
+.feature-desc {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .why-us-section {
+    padding: 60px 24px;
+  }
+
+  .why-us-header {
+    margin-bottom: 40px;
+  }
+
+  .why-us-grid {
+    gap: 20px;
+  }
+
+  .feature-card {
+    padding: 8px;
+  }
+
+  .feature-icon-box {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .why-us-section {
+    padding: 40px 16px;
+  }
+
+  .why-us-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+  }
+
+  .feature-title {
+    font-size: 0.95rem;
+  }
+
+  .feature-desc {
+    font-size: 0.8rem;
+  }
+}

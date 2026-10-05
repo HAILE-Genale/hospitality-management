@@ -1,16 +1,19 @@
-﻿import { useEffect, useState, useMemo } from "react";
-import { Link } from "react-router-dom";
-import { ShoppingCart, X, Plus, Minus, Utensils, BedDouble, Truck, Phone, CheckCircle2, XCircle, Star, ChevronRight, CreditCard } from "lucide-react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ShoppingCart, X, Plus, Minus, Utensils, BedDouble, Truck, Phone, CheckCircle2, XCircle, Star, ChevronRight, CreditCard, Clock, Loader2, RefreshCw } from "lucide-react";
 import { API_BASE } from "../api";
+import { usePaymentConfig } from "../utils/usePaymentConfig";
 import QRPrintCard from "./QRPrintCard";
 
 const DELIVERY_FEE = 50;
+const PENDING_KEY = "hospitality_pending";
 const IMG_FOOD = `${import.meta.env.BASE_URL}images/food_hero.png`;
 const IMG_ROOM = `${import.meta.env.BASE_URL}images/hotel_room.png`;
 const IMG_DELIVERY = `${import.meta.env.BASE_URL}images/delivery_hero.png`;
 
 const PublicMenu = ({ onCreateClient }) => {
-  const [view, setView] = useState("home");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [view, setView] = useState(() => searchParams.get("view") || "home");
   const [menuData, setMenuData] = useState(null);
   const [roomData, setRoomData] = useState([]);
   const [loadingMenu, setLoadingMenu] = useState(false);
@@ -24,16 +27,30 @@ const PublicMenu = ({ onCreateClient }) => {
   const [client, setClient] = useState(() => JSON.parse(localStorage.getItem("hospitality_client") || "null"));
   const [orderForm, setOrderForm] = useState(() => {
     const c = JSON.parse(localStorage.getItem("hospitality_client") || "{}");
-    return { customer_name: c.name || "", phone: c.phone || "", email: c.email || "", address: c.address || "", notes: "", payment: "chapa" };
+    return { customer_name: c.name || "", phone: c.phone || "", email: c.email || "", address: c.address || "", table: "", notes: "", payment: "chapa", order_type: "delivery" };
   });
   const [resForm, setResForm] = useState(() => {
     const c = JSON.parse(localStorage.getItem("hospitality_client") || "{}");
-    return { customer_name: c.name || "", phone: c.phone || "", room_id: "", check_in: "", check_out: "", adults: 1, notes: "", payment: "chapa" };
+    return { customer_name: c.name || "", phone: c.phone || "", email: c.email || "", room_id: "", check_in: "", check_out: "", adults: 1, notes: "", payment: "chapa" };
   });
   const [submitting, setSubmitting] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
   const [resResult, setResResult] = useState(null);
   const [error, setError] = useState("");
+
+  // The server tells us which payment methods it can actually accept, so a
+  // half-configured install offers cash instead of a button that cannot work.
+  const { onlineReady } = usePaymentConfig();
+
+  // Default to cash when online payment is unavailable (checked once we know).
+  useEffect(() => {
+    if (!onlineReady) {
+      setOrderForm((f) => (f.payment === "chapa" ? { ...f, payment: "cash" } : f));
+      setResForm((f) => (f.payment === "chapa" ? { ...f, payment: "cash" } : f));
+    }
+  }, [onlineReady]);
+  const [returnState, setReturnState] = useState(null);
+  const returnHandled = useRef(false);
 
   const today = new Date().toISOString().slice(0, 10);
   const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
@@ -57,73 +74,381 @@ const PublicMenu = ({ onCreateClient }) => {
         .catch(e => setError(e.message))
         .finally(() => setLoadingRooms(false));
     }
+
   }, [view]);
 
   const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+  const isDelivery = orderForm.order_type === "delivery";
+  const deliveryFee = isDelivery ? DELIVERY_FEE : 0;
+  const orderTotal = cartTotal + deliveryFee;
   const addToCart = (item) => setCart(c => { const ex = c.find(x => x.id === item.id); return ex ? c.map(x => x.id === item.id ? { ...x, qty: x.qty + 1 } : x) : [...c, { ...item, qty: 1 }]; });
   const removeFromCart = (id) => setCart(c => c.map(x => x.id === id ? { ...x, qty: Math.max(0, x.qty - 1) } : x).filter(x => x.qty > 0));
   const clearCart = () => setCart([]);
+  const openTrack = () => setView("track");
 
-  const placeOrder = async (e) => {
-    e.preventDefault(); setSubmitting(true); setError("");
-    try {
-      const res = await fetch(`${API_BASE}?action=public_order`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...orderForm, branch_id: 1, total: cartTotal + DELIVERY_FEE, items: cart.map(i => ({ id: i.id, quantity: i.qty, price: i.price })) }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Order failed");
-      if (d.payment?.checkout_url) {
-        window.open(d.payment.checkout_url, "_blank", "noopener,noreferrer");
-      }
-      if (orderForm.customer_name && orderForm.phone) {
-        const saved = JSON.parse(localStorage.getItem("hospitality_client") || "{}");
-        const updated = { ...saved, name: orderForm.customer_name, phone: orderForm.phone, email: orderForm.email || saved.email, address: orderForm.address || saved.address };
-        localStorage.setItem("hospitality_client", JSON.stringify(updated));
-        setClient(updated);
-        if (onCreateClient) onCreateClient(updated);
-      }
-      setOrderResult(d); clearCart(); setView("order_success");
-    } catch (e) { setError(e.message); }
-    setSubmitting(false);
+  const saveClient = (name, phone, email) => {
+    if (!name && !phone && !email) return;
+    const c = { name, phone, email };
+    localStorage.setItem("hospitality_client", JSON.stringify(c));
+    setClient(c);
   };
 
-  const makeReservation = async (e) => {
-    e.preventDefault(); setSubmitting(true); setError("");
-    try {
-      const res = await fetch(`${API_BASE}?action=reserve`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...resForm, branch_id: 1, total: 0, status: "pending" }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Booking failed");
-      if (d.payment?.checkout_url) {
-        window.open(d.payment.checkout_url, "_blank", "noopener,noreferrer");
-      }
-      if (resForm.customer_name && resForm.phone) {
-        const saved = JSON.parse(localStorage.getItem("hospitality_client") || "{}");
-        const updated = { ...saved, name: resForm.customer_name, phone: resForm.phone };
-        localStorage.setItem("hospitality_client", JSON.stringify(updated));
-        setClient(updated);
-        if (onCreateClient) onCreateClient(updated);
-      }
-      setResResult(d); setView("reserve_success");
-    } catch (e) { setError(e.message); }
-    setSubmitting(false);
-  };
-
-  const clientLogout = async () => {
-    try { await fetch(`${API_BASE}?action=client_logout`, { method: "POST", credentials: "same-origin" }); } catch { /* ignore */ }
+  const clientLogout = () => {
     localStorage.removeItem("hospitality_client");
     setClient(null);
-    setTrackData(null);
+    setOrderForm(f => ({ ...f, customer_name: "", phone: "", email: "", address: "" }));
+    setResForm(f => ({ ...f, customer_name: "", phone: "", email: "", room_id: "", check_in: "", check_out: "", notes: "" }));
+    setError("");
+    setView("home");
   };
 
-  const openTrack = () => {
-    setView("track");
-    const phone = (client && client.phone) || "";
-    if (phone) { setTrackPhone(phone); loadTrackAuthed(); }
+  // Keep a tiny map of return-key -> reservation_no so Chapa's redirect can
+  // bring the guest straight back to their booking result on this device.
+  const makeToken = () => (crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+  const storeReturn = (token, rsv) => {
+    const map = JSON.parse(localStorage.getItem(PENDING_KEY) || "{}");
+    map[token] = rsv;
+    localStorage.setItem(PENDING_KEY, JSON.stringify(map));
+    localStorage.setItem("hospitality_last_pending_no", rsv);
+  };
+  const findReturn = (token) => (JSON.parse(localStorage.getItem(PENDING_KEY) || "{}")[token] || null);
+  const dropReturn = (token) => {
+    const map = JSON.parse(localStorage.getItem(PENDING_KEY) || "{}");
+    delete map[token];
+    localStorage.setItem(PENDING_KEY, JSON.stringify(map));
+  };
+
+  // Loads the full order record after coming back from Chapa so the success
+  // screen can show the real order type + payment status.
+  const findOrder = async (no) => {
+    try {
+      const res = await fetch(`${API_BASE}?action=verify&type=order&no=${encodeURIComponent(no)}`, { cache: "no-store" });
+      const d = await res.json();
+      return d.record || {};
+    } catch {
+      return {};
+    }
+  };
+  const findReservation = async (no) => {
+    try {
+      const res = await fetch(`${API_BASE}?action=verify&type=reservation&no=${encodeURIComponent(no)}`, { cache: "no-store" });
+      const d = await res.json();
+      return d.record || {};
+    } catch {
+      return {};
+    }
+  };
+  const dropDraft = () => setCart([]);
+
+  const roomById = (id) => roomData.find(r => r.id === Number(id));
+  const nightsFor = (checkIn, checkOut) => {
+    if (!checkIn || !checkOut) return 1;
+    const diff = Math.floor((new Date(checkOut) - new Date(checkIn)) / 86400000);
+    return diff > 0 ? diff : 1;
+  };
+
+  const verifyReturn = async (targetNo, refFromUrl) => {
+    setError("");
+    setSubmitting(true);
+    const body = {};
+    if (targetNo) {
+      if (targetNo.startsWith("ORD-")) body.order_no = targetNo;
+      else body.reservation_no = targetNo;
+    }
+    if (refFromUrl) body.reference = refFromUrl;
+
+    try {
+      const res = await fetch(`${API_BASE}?action=payment_verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const d = await res.json();
+      const isPaid = d.success && (d.status === "paid" || d.payment_status === "paid" || d.paid === true);
+
+      if (isPaid) {
+        const orderNo = d.order_no || targetNo;
+        const resNo = d.reservation_no || targetNo;
+        const isOrder = d.resource_type === "order" || (orderNo || "").startsWith("ORD-");
+
+        if (isOrder && orderNo) {
+          const currentOrder = await findOrder(orderNo);
+          setOrderResult({
+            ...d,
+            order_no: orderNo,
+            order_type: currentOrder.order_type || d.order_type || "delivery",
+            payment_status: "paid",
+            status: currentOrder.status || d.resource_status || "confirmed",
+            orderResult: currentOrder,
+          });
+          dropDraft();
+          localStorage.removeItem("hospitality_last_pending_no");
+          setView("order_success");
+        } else if (resNo) {
+          const currentRes = await findReservation(resNo);
+          setResResult({
+            ...d,
+            reservation_no: resNo,
+            payment_status: "paid",
+            status: currentRes.status || d.resource_status || "confirmed",
+            record: currentRes,
+          });
+          localStorage.removeItem("hospitality_last_pending_no");
+          setView("reserve_success");
+        } else {
+          setView("home");
+        }
+      } else {
+        setReturnState({
+          kind: d.status === "cancelled" || d.status === "failed" ? "failed" : "pending",
+          isOrder: (targetNo || "").startsWith("ORD-"),
+          no: targetNo || refFromUrl || "",
+          message: d.message || "Your payment could not be confirmed.",
+          title: "Waiting for payment confirmation.",
+        });
+        setView("payment_return");
+      }
+    } catch (e) {
+      setReturnState({
+        kind: "failed",
+        isOrder: (targetNo || "").startsWith("ORD-"),
+        no: targetNo || refFromUrl || "",
+        message: e.message || "Payment verification failed.",
+        title: "Could not verify payment.",
+      });
+      setView("payment_return");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // "Check again" for the still-processing state — never re-submits payment.
+  const reCheck = async () => {
+    if (!returnState?.no) return;
+    setSubmitting(true);
+    await verifyReturn(returnState.no, returnState.isOrder);
+    setSubmitting(false);
+  };
+
+  // "Try Payment Again" — re-initiates payment for the SAME order/reservation
+  // so a retry never creates a duplicate booking or order.
+  const rePay = async () => {
+    if (!returnState?.no) return;
+    setSubmitting(true);
+    setError("");
+    const token = makeToken();
+    const base = `${window.location.origin}${import.meta.env.BASE_URL}menu`;
+    const returnUrl = `${base}?view=${returnState.isOrder ? "menu" : "rooms"}&payment=chapa&key=${token}`;
+    const callbackUrl = `${window.location.origin}${import.meta.env.BASE_URL}api.php?action=chapa_callback`;
+    try {
+      if (returnState.isOrder) {
+        const rec = await findOrder(returnState.no);
+        if (!rec.id) throw new Error("Order not found");
+        const res = await fetch(`${API_BASE}?action=payment`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            order_id: rec.id,
+            gateway: "chapa",
+            amount: rec.total,
+            currency: rec.currency || "ETB",
+            return_url: returnUrl,
+            callback_url: callbackUrl,
+            customer: { name: rec.customer_name, phone: rec.customer_phone },
+          }),
+        });
+        const d = await res.json();
+        if (!d.checkout_url) throw new Error(d.message || "No payment link was returned");
+        storeReturn(token, returnState.no);
+        setReturnState(null);
+        window.location.assign(d.checkout_url);
+      } else {
+        const rec = await findReservation(returnState.no);
+        if (!rec.id) throw new Error("Booking not found");
+        const res = await fetch(`${API_BASE}?action=reserve`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_name: resForm.customer_name || rec.customer_name,
+            phone: resForm.phone || rec.customer_phone,
+            email: resForm.email,
+            room_id: rec.room_id,
+            check_in: rec.check_in,
+            check_out: rec.check_out,
+            adults: rec.adults || 1,
+            notes: rec.notes,
+            total: rec.total,
+            payment: "chapa",
+            return_url: returnUrl,
+            callback_url: callbackUrl,
+          }),
+        });
+        const d = await res.json();
+        if (!d.payment?.checkout_url) throw new Error(d.payment?.message || "No payment link was returned");
+        storeReturn(token, d.reservation_no);
+        setReturnState(null);
+        window.location.assign(d.payment.checkout_url);
+      }
+    } catch (e) {
+      setError(e.message || "Could not restart payment.");
+      setView("payment_return");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handles the browser coming back from Chapa (return_url) after payment.
+  // Works for both room reservations (key -> reservation_no) and food orders
+  // (key -> order_no) — the stored value's prefix tells us which it is.
+  useEffect(() => {
+    const payment = searchParams.get("payment");
+    const key = searchParams.get("key");
+    const trxRef = searchParams.get("trx_ref") || searchParams.get("tx_ref") || searchParams.get("reference");
+    const statusParam = searchParams.get("status");
+
+    if ((payment !== "chapa" && !key && !trxRef && !statusParam) || returnHandled.current) return;
+    returnHandled.current = true;
+
+    const storedNo = key ? findReturn(key) : null;
+    const lastNo = localStorage.getItem("hospitality_last_pending_no");
+    const targetNo = storedNo || lastNo;
+
+    setSearchParams({}, { replace: true });
+    if (key) dropReturn(key);
+
+    verifyReturn(targetNo, trxRef);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const placeOrder = async (e) => {
+    if (e) e.preventDefault();
+    setSubmitting(true);
+    setError("");
+    try {
+      // Helper: extract a clean string error from a raw API response value
+      const extractMsg = (v, fallback) => {
+        if (!v) return fallback;
+        if (typeof v === 'string') return v;
+        if (typeof v === 'object') {
+          // Try known fields first
+          if (v.message && typeof v.message === 'string') return v.message;
+          if (v.error && typeof v.error === 'string') return v.error;
+          try { return JSON.stringify(v); } catch { return fallback; }
+        }
+        return String(v) || fallback;
+      };
+
+      // Map cart to the shape the backend expects
+      const items = cart.map(i => ({
+        menu_item_id: i.id,
+        quantity: i.qty,
+        price: i.price,
+      }));
+
+      if (orderForm.payment === "cash") {
+        const res = await fetch(`${API_BASE}?action=public_order`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...orderForm, items, cart: items, total: orderTotal, payment: "cash" }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(extractMsg(d.error, extractMsg(d.message, "Could not place order")));
+        setOrderResult(d);
+        dropDraft();
+        saveClient(orderForm.customer_name, orderForm.phone, orderForm.email);
+        setView("order_success");
+        return;
+      }
+
+      // Online (Chapa): place the order, then send the guest straight to
+      // Chapa's hosted checkout page in the same tab.
+      const token = makeToken();
+      const returnUrl = `${window.location.origin}${import.meta.env.BASE_URL}menu?view=menu&payment=chapa&key=${token}`;
+      const callbackUrl = `${window.location.origin}${import.meta.env.BASE_URL}api.php?action=chapa_callback`;
+      const res = await fetch(`${API_BASE}?action=public_order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...orderForm, items, cart: items, total: orderTotal, payment: "chapa", return_url: returnUrl, callback_url: callbackUrl }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(extractMsg(d.error, extractMsg(d.message, "Could not start payment")));
+      if (!d.payment?.checkout_url) throw new Error(extractMsg(d.payment?.message, "No payment link was returned"));
+      storeReturn(token, d.order_no);
+      saveClient(orderForm.customer_name, orderForm.phone, orderForm.email);
+      setError("");
+      window.location.assign(d.payment.checkout_url);
+    } catch (err) {
+      setError(err.message || "Failed to place order");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Book a room. Cash settles on the spot; an online gateway sends the guest
+  // to the provider and stores a return key so their redirect lands back here
+  // on the reservation result screen (same flow as food orders).
+  const makeReservation = async (e) => {
+    if (e) e.preventDefault();
+    setSubmitting(true);
+    setError("");
+    try {
+      const extractMsg = (v, fallback) => {
+        if (!v) return fallback;
+        if (typeof v === "string") return v;
+        if (typeof v === "object") {
+          if (v.message && typeof v.message === "string") return v.message;
+          if (v.error && typeof v.error === "string") return v.error;
+          try { return JSON.stringify(v); } catch { return fallback; }
+        }
+        return String(v) || fallback;
+      };
+
+      const room = roomById(resForm.room_id);
+      const total = (room?.price || 0) * nightsFor(resForm.check_in, resForm.check_out);
+      const online = resForm.payment !== "cash";
+
+      const body = {
+        ...resForm,
+        branch_id: Number(branch.id) || 1,
+        total,
+        status: "pending",
+      };
+
+      // A resume key is attached so the provider can bring the guest back to
+      // this device's booking result after they pay.
+      const token = makeToken();
+      if (online) {
+        const base = `${window.location.origin}${import.meta.env.BASE_URL}menu`;
+        body.return_url = `${base}?view=rooms&payment=chapa&key=${token}`;
+        body.callback_url = `${window.location.origin}${import.meta.env.BASE_URL}api.php?action=chapa_callback`;
+      }
+
+      const res = await fetch(`${API_BASE}?action=reserve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(extractMsg(d.error, extractMsg(d.message, "Booking failed")));
+
+      saveClient(resForm.customer_name, resForm.phone, resForm.email);
+
+      if (online) {
+        if (!d.payment?.checkout_url) throw new Error(extractMsg(d.payment?.message, "No payment link was returned"));
+        storeReturn(token, d.reservation_no);
+        setResResult(d);
+        window.location.assign(d.payment.checkout_url);
+        return;
+      }
+
+      setResResult(d);
+      setView("reserve_success");
+    } catch (err) {
+      setError(err.message || "Could not book the room");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const loadTrackAuthed = async () => {
@@ -139,7 +464,7 @@ const PublicMenu = ({ onCreateClient }) => {
     setTrackLoading(false);
   };
 
-  const loadTrack = async (e) => {
+const loadTrack = async (e) => {
     if (e) e.preventDefault();
     const phone = (trackPhone || (client && client.phone) || "").trim();
     if (!phone) return;
@@ -154,7 +479,7 @@ const PublicMenu = ({ onCreateClient }) => {
   };
 
   const orderLabel = {
-    new: "New", confirmed: "Confirmed", preparing: "Preparing", ready: "Ready",
+    new: "New", confirmed: "Confirmed", pending_payment: "Payment Pending", preparing: "Preparing", ready: "Ready",
     served: "Served", out_for_delivery: "Out for Delivery", delivered: "Delivered", cancelled: "Cancelled",
   };
   const resLabel = {
@@ -177,7 +502,7 @@ const PublicMenu = ({ onCreateClient }) => {
         )}
 
         {!client ? (
-          <form onSubmit={loadTrack} style={{ display: "flex", gap: "8px", marginBottom: "24px" }}>
+          <form className="public-track-form" onSubmit={loadTrack} style={{ display: "flex", gap: "8px", marginBottom: "24px" }}>
             <input className="input-field" placeholder="+251..." value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} style={{ flex: 1, height: 44 }} />
             <button type="submit" className="btn btn-gold" style={{ height: 44, padding: "0 24px" }}>{trackLoading ? "Loading…" : "Track"}</button>
           </form>
@@ -249,11 +574,13 @@ const PublicMenu = ({ onCreateClient }) => {
           <CheckCircle2 size={36} color="white" />
         </div>
         <h2 style={{ fontSize: "1.5rem", fontWeight: "700", margin: "0 0 8px" }}>Order Placed!</h2>
-        <p className="text-muted text-sm">Your order <strong style={{ color: "var(--primary)" }}>{orderResult?.order_no}</strong> has been received and sent to our kitchen &amp; delivery team.</p>
+        <p className="text-muted text-sm">Your order <strong style={{ color: "var(--primary)" }}>{orderResult?.order_no}</strong> has been received and sent to our {orderResult?.order_type === "delivery" ? "kitchen &amp; delivery team" : "kitchen"}.</p>
         <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginTop: "20px" }}>
           <div>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Order Status</div>
-            <div style={{ fontWeight: "700", color: "var(--warning)", marginTop: 4 }}>Confirmed</div>
+            <div style={{ fontWeight: "700", color: (orderResult?.status === "completed" || orderResult?.status === "ready" || orderResult?.status === "confirmed") ? "var(--success)" : "var(--warning)", marginTop: 4, textTransform: "capitalize" }}>
+              {orderResult?.status || "Pending"}
+            </div>
           </div>
           <div>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Payment</div>
@@ -262,6 +589,23 @@ const PublicMenu = ({ onCreateClient }) => {
             </div>
           </div>
         </div>
+
+        {orderResult?.orderResult?.items && (
+          <div style={{ textAlign: "left", marginTop: 24, padding: "16px 20px", background: "var(--surface)", border: "1px solid var(--surface-border)", borderRadius: 12 }}>
+            <h4 style={{ margin: "0 0 12px", fontSize: "0.95rem", borderBottom: "1px dashed var(--surface-border)", paddingBottom: 8 }}>Order Summary</h4>
+            {orderResult.orderResult.items.map((it, idx) => (
+              <div key={idx} style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: "0.85rem" }}>
+                <span>{it.quantity}x {it.name}</span>
+                <span>{Number(it.unit_price * it.quantity).toFixed(2)} ETB</span>
+              </div>
+            ))}
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--surface-border)", fontWeight: 700, color: "var(--primary)" }}>
+              <span>Total</span>
+              <span>{Number(orderResult.orderResult.total).toFixed(2)} ETB</span>
+            </div>
+          </div>
+        )}
+
         <div style={{ maxWidth: "360px", margin: "24px auto 0" }}>
           <QRPrintCard
             title="Your Order"
@@ -270,7 +614,17 @@ const PublicMenu = ({ onCreateClient }) => {
             url={`${window.location.origin}${import.meta.env.BASE_URL}verify/order/${orderResult?.order_no}`}
           />
         </div>
-        <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
+        {orderResult?.order_type === "delivery" && orderResult?.delivery_token && (
+          <div style={{ maxWidth: "360px", margin: "16px auto 0" }}>
+            <QRPrintCard
+              title="Delivery QR"
+              subtitle="Hand this to your driver — they scan it to confirm delivery"
+              value={`${orderResult?.order_no} Delivery`}
+              url={orderResult?.delivery_token}
+            />
+          </div>
+        )}
+        <div className="public-success-actions" style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
           <button className="btn btn-secondary" style={{ flex: 1 }} onClick={openTrack}>Track Order</button>
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setView("home")}>Back to Home</button>
         </div>
@@ -278,18 +632,20 @@ const PublicMenu = ({ onCreateClient }) => {
     </div>
   );
 
-  if (view === "reserve_success") return (
+  if (view === "reserve_success") {
+  const isResConfirmed = resResult?.status === "confirmed" || resResult?.payment_status === "paid";
+  return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px" }}>
       <div className="glass-card" style={{ maxWidth: "480px", width: "100%", padding: "40px 36px", textAlign: "center" }}>
         <div style={{ width: "72px", height: "72px", borderRadius: "50%", background: "linear-gradient(135deg, var(--primary), var(--secondary))", margin: "0 auto 20px", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <BedDouble size={36} color="#0B0F19" />
         </div>
-        <h2 style={{ fontSize: "1.5rem", fontWeight: "700", margin: "0 0 8px" }}>Room Booked!</h2>
-        <p className="text-muted text-sm">Your reservation <strong style={{ color: "var(--primary)" }}>{resResult?.reservation_no}</strong> is pending confirmation. Our team will reach you soon.</p>
+        <h2 style={{ fontSize: "1.5rem", fontWeight: "700", margin: "0 0 8px" }}>{isResConfirmed ? "Room Booked!" : "Booking Received"}</h2>
+        <p className="text-muted text-sm">Your reservation <strong style={{ color: "var(--primary)" }}>{resResult?.reservation_no}</strong>{isResConfirmed ? " is confirmed." : " is pending confirmation."}{isResConfirmed ? "" : " Our team will reach you soon."}</p>
         <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginTop: "20px" }}>
           <div>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Booking Status</div>
-            <div style={{ fontWeight: "700", color: "var(--warning)", marginTop: 4, textTransform: "capitalize" }}>Pending</div>
+            <div style={{ fontWeight: "700", color: isResConfirmed ? "var(--success)" : "var(--warning)", marginTop: 4, textTransform: "capitalize" }}>{isResConfirmed ? "Confirmed" : "Pending"}</div>
           </div>
           <div>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Payment</div>
@@ -298,6 +654,29 @@ const PublicMenu = ({ onCreateClient }) => {
             </div>
           </div>
         </div>
+
+        {resResult?.record && (
+          <div style={{ textAlign: "left", marginTop: 24, padding: "16px 20px", background: "var(--surface)", border: "1px solid var(--surface-border)", borderRadius: 12 }}>
+            <h4 style={{ margin: "0 0 12px", fontSize: "0.95rem", borderBottom: "1px dashed var(--surface-border)", paddingBottom: 8 }}>Booking Summary</h4>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: "0.85rem" }}>
+              <span>Room</span>
+              <span>{resResult.record.room_type} ({resResult.record.room_no})</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: "0.85rem" }}>
+              <span>Dates</span>
+              <span>{resResult.record.check_in} &rarr; {resResult.record.check_out}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: "0.85rem" }}>
+              <span>Guests</span>
+              <span>{resResult.record.adults} Adults</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--surface-border)", fontWeight: 700, color: "var(--primary)" }}>
+              <span>Total</span>
+              <span>{Number(resResult.record.total).toFixed(2)} ETB</span>
+            </div>
+          </div>
+        )}
+
         <div style={{ maxWidth: "360px", margin: "24px auto 0" }}>
           <QRPrintCard
             title="Room Reservation"
@@ -306,18 +685,59 @@ const PublicMenu = ({ onCreateClient }) => {
             url={`${window.location.origin}${import.meta.env.BASE_URL}verify/reservation/${resResult?.reservation_no}`}
           />
         </div>
-        <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
+        <div className="public-success-actions" style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
           <button className="btn btn-secondary" style={{ flex: 1 }} onClick={openTrack}>Track Booking</button>
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setView("home")}>Back to Home</button>
         </div>
       </div>
     </div>
   );
+  }
+
+  if (view === "payment_return") {
+    const st = returnState || { kind: "failed", isOrder: false, no: "", message: "", title: "" };
+    const isPending = st.kind === "pending";
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px" }}>
+        <div className="glass-card" style={{ maxWidth: "480px", width: "100%", padding: "40px 36px", textAlign: "center" }}>
+          {isPending ? (
+            <>
+              <div style={{ width: "72px", height: "72px", borderRadius: "50%", background: "rgba(251,191,36,0.14)", border: "1px solid rgba(251,191,36,0.4)", margin: "0 auto 20px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--warning)" }}>
+                <Clock size={36} />
+              </div>
+              <h2 style={{ fontSize: "1.5rem", fontWeight: "700", margin: "0 0 8px" }}>Payment Processing</h2>
+              <p className="text-muted text-sm" style={{ margin: "0 0 4px" }}>We&apos;re still waiting for payment confirmation.</p>
+              <p className="text-muted text-sm" style={{ margin: "0 0 20px" }}>Please don&apos;t submit the payment again.</p>
+              <button className="btn btn-gold" disabled={submitting} onClick={reCheck} style={{ width: "100%", padding: "14px" }}>
+                {submitting ? <Loader2 size={17} className="spin" /> : <RefreshCw size={17} />} Check again
+              </button>
+            </>
+          ) : (
+            <>
+              <div style={{ width: "72px", height: "72px", borderRadius: "50%", background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.4)", margin: "0 auto 20px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--danger)" }}>
+                <XCircle size={36} />
+              </div>
+              <h2 style={{ fontSize: "1.5rem", fontWeight: "700", margin: "0 0 8px" }}>Payment Not Completed</h2>
+              <p className="text-muted text-sm" style={{ margin: "0 0 4px" }}>Your payment was not confirmed.</p>
+              <p className="text-muted text-sm" style={{ margin: "0 0 4px" }}><strong style={{ color: "var(--text-primary)" }}>{st.title}</strong></p>
+              {st.message && <p className="text-muted text-sm" style={{ margin: "0 0 20px" }}>{st.message}</p>}
+              <div className="public-success-actions" style={{ display: "flex", gap: "10px", flexDirection: "column" }}>
+                <button className="btn btn-gold" disabled={submitting} onClick={rePay} style={{ padding: "14px" }}>
+                  {submitting ? <Loader2 size={17} className="spin" /> : <RefreshCw size={17} />} Try Payment Again
+                </button>
+                <button className="btn btn-ghost" onClick={() => { setReturnState(null); setView("home"); }} style={{ padding: "12px", color: "var(--text-secondary)" }}>Back to Home</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (view === "home") return (
     <div style={{ minHeight: "100vh" }}>
       {client && (
-        <div style={{
+        <div className="public-client-bar" style={{
           position: "fixed", top: 0, left: 0, right: 0, zIndex: 200,
           background: "rgba(11,15,25,0.9)", backdropFilter: "blur(12px)",
           borderBottom: "1px solid var(--surface-border)",
@@ -334,7 +754,7 @@ const PublicMenu = ({ onCreateClient }) => {
             </div>
             <span style={{ fontSize: "0.9rem", fontWeight: 600 }}>Hi, {client.name?.split(" ")[0] || "Guest"}</span>
           </div>
-          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <div className="public-client-actions" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             <button className="btn btn-secondary" style={{ padding: "6px 12px", fontSize: "0.8rem" }} onClick={openTrack}>My Activity</button>
             <button className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: "0.8rem", color: "var(--danger)" }} onClick={clientLogout}>Logout</button>
           </div>
@@ -354,7 +774,7 @@ const PublicMenu = ({ onCreateClient }) => {
           <p style={{ color: "rgba(255,255,255,0.75)", fontSize: "1.1rem", maxWidth: "540px", margin: "0 0 36px" }}>
             Authentic cuisine, luxury stays & seamless delivery â€” all in one place.
           </p>
-          <div style={{ display: "flex", gap: "14px", flexWrap: "wrap", justifyContent: "center" }}>
+          <div className="public-hero-actions" style={{ display: "flex", gap: "14px", flexWrap: "wrap", justifyContent: "center" }}>
             <button className="btn btn-primary" style={{ padding: "14px 32px", fontSize: "1rem" }} onClick={() => setView("menu")}><Utensils size={18} /> Order Food</button>
             <button className="btn btn-secondary" style={{ padding: "14px 32px", fontSize: "1rem" }} onClick={() => setView("rooms")}><BedDouble size={18} /> Book a Room</button>
             <button className="btn btn-ghost" style={{ padding: "14px 32px", fontSize: "1rem" }} onClick={openTrack}><CheckCircle2 size={18} /> Track Order</button>
@@ -364,7 +784,7 @@ const PublicMenu = ({ onCreateClient }) => {
       <div style={{ background: "var(--surface)", padding: "60px 24px" }}>
         <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
           <h2 style={{ textAlign: "center", fontSize: "clamp(1.5rem,3vw,2.2rem)", fontWeight: "700", margin: "0 0 48px", letterSpacing: "-0.02em" }}>Our Services</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "24px" }}>
+          <div className="public-service-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "24px" }}>
             {[
               { img: IMG_FOOD, icon: <Utensils size={22} />, title: "Restaurant & Delivery", desc: "Enjoy authentic dishes fresh from our kitchen, delivered to your door within the city.", action: () => setView("menu"), btn: "Order Now" },
               { img: IMG_ROOM, icon: <BedDouble size={22} />, title: "Hotel Rooms", desc: "Luxurious rooms with modern amenities. Book online for the best rates.", action: () => setView("rooms"), btn: "Book a Room" },
@@ -396,18 +816,15 @@ const PublicMenu = ({ onCreateClient }) => {
 
   if (view === "menu") return (
     <div style={{ minHeight: "100vh" }}>
-      <div style={{ background: "var(--surface)", borderBottom: "1px solid var(--surface-border)", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 100 }}>
+      <div className="public-menu-header" style={{ background: "var(--surface)", borderBottom: "1px solid var(--surface-border)", padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 100 }}>
         <button className="btn btn-ghost" onClick={() => setView("home")} style={{ fontWeight: "700", fontSize: "1rem", color: "var(--primary)", padding: "6px 10px" }}>â† {business}</button>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div className="public-menu-actions" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <button className="btn btn-secondary" onClick={() => setView("rooms")}><BedDouble size={16} /> Book Room</button>
           {client && (
             <>
               <button className="btn btn-ghost" style={{ padding: "8px 10px", fontSize: "0.85rem", color: "var(--primary)" }} onClick={openTrack}>My Activity</button>
               <button className="btn btn-ghost" style={{ padding: "8px 10px", fontSize: "0.85rem", color: "var(--danger)" }} onClick={clientLogout}>Logout</button>
             </>
-          )}
-          {!client && (
-            <Link to="/customer-login" style={{ textDecoration: "none" }}><button className="btn btn-ghost" style={{ padding: "8px 10px", fontSize: "0.85rem" }}>Sign In</button></Link>
           )}
           <button onClick={() => setCartOpen(true)} style={{ position: "relative", display: "flex", alignItems: "center", gap: "8px", padding: "10px 18px", borderRadius: "10px", background: "linear-gradient(135deg,var(--primary),var(--secondary))", color: "#0B0F19", fontWeight: "700", border: "none", cursor: "pointer", fontSize: "0.9rem" }}>
             <ShoppingCart size={18} /> Cart
@@ -422,12 +839,12 @@ const PublicMenu = ({ onCreateClient }) => {
           ))}
         </div>
       )}
-      <div style={{ maxWidth: "960px", margin: "0 auto", padding: "28px 24px 80px" }}>
+      <div className="public-content" style={{ maxWidth: "960px", margin: "0 auto", padding: "28px 24px 80px" }}>
         {loadingMenu && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "60px" }}>Loading menuâ€¦</div>}
         {menuData && menuData.categories.filter(c => !activeCat || c.id === activeCat).map(c => (
           <div key={c.id} style={{ marginBottom: "36px" }}>
             <h2 style={{ fontSize: "1.3rem", fontWeight: "700", margin: "0 0 16px", paddingBottom: "10px", borderBottom: "2px solid var(--primary)", display: "inline-block" }}>{c.name}</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: "16px" }}>
+            <div className="public-card-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: "16px" }}>
               {c.items.map(it => {
                 const inCart = cart.find(x => x.id === it.id);
                 return (
@@ -439,7 +856,7 @@ const PublicMenu = ({ onCreateClient }) => {
                         {it.available ? <span style={{ color: "var(--success)", fontSize: "0.72rem", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}><CheckCircle2 size={13} />Available</span> : <span style={{ color: "var(--danger)", fontSize: "0.72rem", fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}><XCircle size={13} />Unavailable</span>}
                       </div>
                       {it.description && <p className="text-muted text-xs" style={{ margin: "0 0 10px", flexGrow: 1 }}>{it.description}</p>}
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
+                      <div className="public-item-actions" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
                         <div style={{ fontWeight: "800", color: "var(--primary)", fontSize: "1.05rem" }}>{fmt(it.price)} <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: "500" }}>ETB</span></div>
                         {it.available && (inCart ? (
                           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -462,7 +879,7 @@ const PublicMenu = ({ onCreateClient }) => {
       {cartOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 500, display: "flex" }}>
           <div style={{ flexGrow: 1, background: "rgba(11,15,25,0.6)", backdropFilter: "blur(4px)" }} onClick={() => setCartOpen(false)} />
-          <div style={{ width: "100%", maxWidth: "440px", background: "var(--surface)", display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
+          <div className="public-cart-panel" style={{ width: "100%", maxWidth: "440px", background: "var(--surface)", display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
             <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--surface-border)", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: "700" }}>Your Cart ({cartCount})</h3>
               <button className="btn btn-ghost" style={{ padding: "4px" }} onClick={() => setCartOpen(false)}><X size={20} /></button>
@@ -474,7 +891,11 @@ const PublicMenu = ({ onCreateClient }) => {
               </div>
             ) : (
               <div style={{ flexGrow: 1, overflowY: "auto", padding: "16px 24px" }}>
-                {error && <div style={{ color: "var(--danger)", marginBottom: "12px", fontSize: "0.875rem" }}>{error}</div>}
+                {error && (
+                  <div style={{ color: "var(--danger)", marginBottom: "12px", fontSize: "0.875rem" }}>
+                    {typeof error === 'object' ? JSON.stringify(error) : String(error)}
+                  </div>
+                )}
                 {cart.map(item => (
                   <div key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid var(--surface-border)" }}>
                     <div>
@@ -490,25 +911,49 @@ const PublicMenu = ({ onCreateClient }) => {
                 ))}
                 <div style={{ padding: "16px 0", borderTop: "1px solid var(--surface-border)", marginTop: "8px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}><span className="text-muted text-sm">Subtotal</span><span>{fmt(cartTotal)} ETB</span></div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}><span className="text-muted text-sm">Delivery fee</span><span>{fmt(DELIVERY_FEE)} ETB</span></div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", fontSize: "1.05rem", color: "var(--primary)" }}><span>Total</span><span>{fmt(cartTotal + DELIVERY_FEE)} ETB</span></div>
+                  {isDelivery && <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}><span className="text-muted text-sm">Delivery fee</span><span>{fmt(DELIVERY_FEE)} ETB</span></div>}
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", fontSize: "1.05rem", color: "var(--primary)" }}><span>Total</span><span>{fmt(orderTotal)} ETB</span></div>
                 </div>
-                <form onSubmit={placeOrder} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <h4 style={{ margin: "8px 0 0", fontWeight: "700" }}>Delivery Details</h4>
-                  <div><label className="form-label">Your Name *</label><input required className="input-field" placeholder="Full name" value={orderForm.customer_name} onChange={e => setOrderForm({ ...orderForm, customer_name: e.target.value })} /></div>
-                  <div><label className="form-label">Phone *</label><input type="tel" required className="input-field" placeholder="+251..." value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} /></div>
-                  <div><label className="form-label">Delivery Address *</label><textarea required className="input-field" rows="2" placeholder="Your full delivery address..." value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} /></div>
+<form onSubmit={placeOrder} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div>
+                    <label className="form-label">Order Type</label>
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      {[
+                        { val: "delivery", label: "Delivery", Icon: Truck },
+                        { val: "dine_in", label: "Dine-in", Icon: Utensils },
+                      ].map(({ val, label, Icon }) => (
+                        <button key={val} type="button" onClick={() => setOrderForm(f => ({ ...f, order_type: val, address: val === "dine_in" ? "" : f.address }))} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px", borderRadius: "8px", border: orderForm.order_type === val ? "2px solid var(--primary)" : "1px solid var(--surface-border)", background: orderForm.order_type === val ? "rgba(212,175,55,0.15)" : "transparent", color: orderForm.order_type === val ? "var(--primary)" : "var(--text-secondary)", fontWeight: orderForm.order_type === val ? "700" : "500", cursor: "pointer", fontSize: "0.85rem" }}>
+                          <Icon size={16} />{label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <h4 style={{ margin: "8px 0 0", fontWeight: "700" }}>{isDelivery ? "Delivery Details" : "Dine-In Details"}</h4>
+                  {isDelivery ? (
+                    <>
+                      <div><label className="form-label">Your Name *</label><input required className="input-field" placeholder="Full name" value={orderForm.customer_name} onChange={e => setOrderForm({ ...orderForm, customer_name: e.target.value })} /></div>
+                      <div><label className="form-label">Phone *</label><input type="tel" required className="input-field" placeholder="+251..." value={orderForm.phone} onChange={e => setOrderForm({ ...orderForm, phone: e.target.value })} /></div>
+                      <div><label className="form-label">Delivery Address *</label><textarea required className="input-field" rows="2" placeholder="Your full delivery address..." value={orderForm.address} onChange={e => setOrderForm({ ...orderForm, address: e.target.value })} /></div>
+                    </>
+                  ) : (
+                    <div>
+                      <label className="form-label">Table Number</label>
+                      <input className="input-field" placeholder="e.g. 5 or A3" value={orderForm.table} onChange={e => setOrderForm({ ...orderForm, table: e.target.value })} />
+                      <p className="text-muted text-xs" style={{ margin: "6px 0 0" }}>Let us know where you&apos;re sitting so we can serve you.</p>
+                    </div>
+                  )}
                   <div>
                     <label className="form-label">Payment Method</label>
                     <select className="input-field" value={orderForm.payment} onChange={e => setOrderForm({ ...orderForm, payment: e.target.value })}>
-                      <option value="chapa">Chapa</option>
-                      <option value="telebirr">Telebirr</option>
-                      <option value="cash">Cash on Delivery</option>
+                      {/* Only offer Chapa when the server reports it as ready —
+                          otherwise the customer would hit a dead end. */}
+                      {onlineReady && <option value="chapa">Chapa (Telebirr, CBE Birr & more)</option>}
+                      <option value="cash">{isDelivery ? "Cash on Delivery" : "Pay at Venue"}</option>
                     </select>
                   </div>
                   <div><label className="form-label">Notes</label><input className="input-field" placeholder="Special instructions..." value={orderForm.notes} onChange={e => setOrderForm({ ...orderForm, notes: e.target.value })} /></div>
                   <button type="submit" disabled={submitting} style={{ marginTop: "8px", padding: "14px", borderRadius: "10px", background: "linear-gradient(135deg,var(--primary),var(--secondary))", color: "#0B0F19", fontWeight: "700", border: "none", cursor: "pointer", fontSize: "0.95rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-                    <CreditCard size={18} />{submitting ? "Placing orderâ€¦" : `Place Order â€” ${fmt(cartTotal + DELIVERY_FEE)} ETB`}
+                    <CreditCard size={18} />{submitting ? "Placing order\u2026" : (orderForm.payment === "chapa" ? `Pay with Chapa \u2014 ${fmt(orderTotal)} ETB` : `Place Order \u2014 ${fmt(orderTotal)} ETB`)}
                   </button>
                 </form>
               </div>
@@ -530,7 +975,7 @@ const PublicMenu = ({ onCreateClient }) => {
         </div>
         <button className="btn btn-ghost" style={{ position: "absolute", top: "16px", left: "16px", background: "rgba(255,255,255,0.12)", color: "white", border: "1px solid rgba(255,255,255,0.3)" }} onClick={() => setView("home")}>← Back</button>
       </div>
-      <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "36px 24px 80px" }}>
+      <div className="public-content" style={{ maxWidth: "1060px", margin: "0 auto", padding: "36px 24px 80px" }}>
         {loadingRooms && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "40px" }}>Loading rooms…</div>}
         {error && <div style={{ color: "var(--danger)", textAlign: "center" }}>{error}</div>}
         {(() => {
@@ -545,7 +990,7 @@ const PublicMenu = ({ onCreateClient }) => {
                 <div style={{ height: 1, flex: 1, background: "var(--surface-border)" }} />
                 <span className="text-muted text-xs">{fmt(groups[type][0]?.price)} ETB/night</span>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: "24px" }}>
+              <div className="public-card-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: "24px" }}>
                 {groups[type].map(room => {
                   const avail = room.status === "available";
                   return (
@@ -582,14 +1027,15 @@ const PublicMenu = ({ onCreateClient }) => {
           <div className="text-muted text-sm" style={{ textAlign: "center", padding: "40px" }}>No rooms available at this branch.</div>
         )}
         {resForm.room_id && (
-          <div className="glass-card" style={{ maxWidth: "600px", margin: "0 auto", padding: "32px" }}>
+          <div className="glass-card public-booking-card" style={{ maxWidth: "600px", margin: "0 auto", padding: "32px" }}>
             <h3 style={{ fontSize: "1.3rem", fontWeight: "700", margin: "0 0 24px" }}>Complete Your Booking</h3>
             {error && <div style={{ color: "var(--danger)", marginBottom: "12px", fontSize: "0.875rem" }}>{error}</div>}
             <form onSubmit={makeReservation} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+              <div className="public-form-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                 <div><label className="form-label">Your Name *</label><input required className="input-field" value={resForm.customer_name} onChange={e => setResForm({ ...resForm, customer_name: e.target.value })} /></div>
                 <div><label className="form-label">Phone *</label><input type="tel" required className="input-field" value={resForm.phone} onChange={e => setResForm({ ...resForm, phone: e.target.value })} /></div>
               </div>
+              <div><label className="form-label">Email {resForm.payment !== "cash" && <span style={{ color: "var(--primary)" }}>*</span>}</label><input type="email" required={resForm.payment !== "cash"} className="input-field" placeholder="For your payment receipt" value={resForm.email} onChange={e => setResForm({ ...resForm, email: e.target.value })} /></div>
               <div>
                 <label className="form-label">Room</label>
                 <select className="input-field" required value={resForm.room_id} onChange={e => setResForm({ ...resForm, room_id: e.target.value })}>
@@ -597,22 +1043,34 @@ const PublicMenu = ({ onCreateClient }) => {
                   {roomData.filter(r => r.status === "available").map(r => <option key={r.id} value={r.id}>Room {r.room_no} — {r.type_name} ({r.price} ETB/night)</option>)}
                 </select>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+              <div className="public-form-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                 <div><label className="form-label">Check-in *</label><input type="date" required className="input-field" min={today} value={resForm.check_in} onChange={e => setResForm({ ...resForm, check_in: e.target.value })} /></div>
                 <div><label className="form-label">Check-out *</label><input type="date" required className="input-field" min={resForm.check_in || today} value={resForm.check_out} onChange={e => setResForm({ ...resForm, check_out: e.target.value })} /></div>
               </div>
               <div><label className="form-label">Guests</label><input type="number" min="1" className="input-field" value={resForm.adults} onChange={e => setResForm({ ...resForm, adults: e.target.value })} /></div>
+              {(() => {
+                const room = roomById(resForm.room_id);
+                const nights = nightsFor(resForm.check_in, resForm.check_out);
+                const total = (room?.price || 0) * nights;
+                if (!room || !resForm.check_in || !resForm.check_out) return null;
+                return (
+                  <div className="glass-panel" style={{ padding: "16px 18px", background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.35)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}><span className="text-muted text-sm">Room</span><span className="text-sm" style={{ fontWeight: 600 }}>{fmt(room.price)} ETB / night</span></div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}><span className="text-muted text-sm">Stay</span><span className="text-sm" style={{ fontWeight: 600 }}>{nights} {nights === 1 ? "night" : "nights"}</span></div>
+                    <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(212,175,55,0.25)", paddingTop: "8px", marginTop: "6px" }}><span className="text-sm" style={{ fontWeight: 700 }}>Total</span><span style={{ fontWeight: 800, color: "var(--gold)", fontSize: "1.05rem" }}>{fmt(total)} ETB</span></div>
+                  </div>
+                );
+              })()}
               <div><label className="form-label">Special Requests</label><textarea className="input-field" rows="2" value={resForm.notes} onChange={e => setResForm({ ...resForm, notes: e.target.value })} /></div>
               <div>
                 <label className="form-label">Payment Method</label>
                 <select className="input-field" value={resForm.payment} onChange={e => setResForm({ ...resForm, payment: e.target.value })}>
-                  <option value="chapa">Chapa</option>
-                  <option value="telebirr">Telebirr</option>
+                  {onlineReady && <option value="chapa">Chapa (Telebirr, CBE Birr & more)</option>}
                   <option value="cash">Pay at Hotel</option>
                 </select>
               </div>
               <button type="submit" disabled={submitting} style={{ padding: "14px", borderRadius: "10px", background: "linear-gradient(135deg,var(--primary),var(--secondary))", color: "#0B0F19", fontWeight: "700", border: "none", cursor: "pointer", fontSize: "0.95rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-                <CreditCard size={18} />{submitting ? "Booking…" : "Confirm Booking"}
+                <CreditCard size={18} />{submitting ? "Booking…" : resForm.payment === "cash" ? "Confirm Booking" : "Pay to Confirm Booking"}
               </button>
             </form>
           </div>

@@ -1,0 +1,60 @@
+/* ============================================================
+   LOCAL GOOGLE FONTS — downloaded for offline use
+   Files are in /fonts/ (served from frontend/public/fonts/)
+   
+   Karla — 300, 400, 500, 600, 700
+   Playfair Display SC — 400, 700
+   ============================================================ */
+
+/* ── Karla ── */
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/fonts/Karla-300.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Karla-400.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Karla-500.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Karla-600.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Karla';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Karla-700.ttf') format('truetype');
+}
+
+/* ── Playfair Display SC ── */
+@font-face {
+  font-family: 'Playfair Display SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/PlayfairDisplaySC-400.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Playfair Display SC';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/PlayfairDisplaySC-700.ttf') format('truetype');
+}

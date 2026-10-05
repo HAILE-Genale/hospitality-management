@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapa Payment - Test Mode</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .checkout-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            padding: 40px;
+        }
+        .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .logo svg {
+            width: 120px;
+            height: 40px;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #1f2937;
+        }
+        .subtitle {
+            color: #6b7280;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+        .payment-method {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .payment-method:hover {
+            border-color: #667eea;
+            background: #f9fafb;
+        }
+        .payment-method.selected {
+            border-color: #667eea;
+            background: #f0f4ff;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .payment-method-name {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+        .payment-method-desc {
+            font-size: 13px;
+            color: #9ca3af;
+        }
+        .amount-section {
+            background: #f3f4f6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        .amount-label {
+            font-size: 13px;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .amount-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-top: 8px;
+        }
+        .currency {
+            font-size: 18px;
+            color: #6b7280;
+        }
+        .button-group {
+            display: flex;
+            gap: 12px;
+        }
+        button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-cancel {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .btn-cancel:hover {
+            background: #d1d5db;
+        }
+        .btn-pay {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 2;
+        }
+        .btn-pay:hover:not(:disabled) {
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            transform: translateY(-2px);
+        }
+        .btn-pay:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .test-mode-badge {
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        .spinner {
+            border: 4px solid #e5e7eb;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loading-text {
+            color: #6b7280;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="checkout-container">
+        <div class="logo">
+            <svg viewBox="0 0 120 40" xmlns="http://www.w3.org/2000/svg">
+                <text x="5" y="25" font-size="20" font-weight="bold" fill="#667eea">CHAPA</text>
+            </svg>
+        </div>
+
+        <div id="payment-form">
+            <h1>Complete Payment</h1>
+            <p class="subtitle">Test Mode - Simulated Checkout</p>
+
+            <div class="test-mode-badge">
+                ✓ TEST MODE: Use 0900123456 with OTP 12345
+            </div>
+
+            <div class="amount-section">
+                <div class="amount-label">Amount to Pay</div>
+                <div class="amount-value" id="amount-display">0.00 <span class="currency">ETB</span></div>
+            </div>
+
+            <div id="methods-container">
+                <div class="payment-method" onclick="selectMethod(this, 'telebirr')">
+                    <div class="payment-method-name">📱 Telebirr</div>
+                    <div class="payment-method-desc">Instant payment via Telebirr</div>
+                </div>
+                <div class="payment-method" onclick="selectMethod(this, 'cbebirr')">
+                    <div class="payment-method-name">🏦 CBE Birr</div>
+                    <div class="payment-method-desc">Commercial Bank of Ethiopia</div>
+                </div>
+                <div class="payment-method" onclick="selectMethod(this, 'awash')">
+                    <div class="payment-method-name">🏧 Awash Bank</div>
+                    <div class="payment-method-desc">Awash Bank payment</div>
+                </div>
+                <div class="payment-method" onclick="selectMethod(this, 'amole')">
+                    <div class="payment-method-name">💳 Amole</div>
+                    <div class="payment-method-desc">Card payment service</div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn-cancel" onclick="cancelPayment()">Cancel</button>
+                <button class="btn-pay" id="pay-btn" onclick="processPayment()" disabled>Complete Payment</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text">Processing payment...</div>
+        </div>
+    </div>
+
+    <script>
+        let selectedMethod = null;
+        const params = new URLSearchParams(window.location.search);
+        const txRef = params.get('tx_ref');
+        const returnUrl = params.get('return_url');
+        const callbackUrl = params.get('callback_url');
+        const amount = params.get('amount') || '0.00';
+        const currency = params.get('currency') || 'ETB';
+
+        // Display amount
+        document.getElementById('amount-display').innerHTML = 
+            `${parseFloat(amount).toFixed(2)} <span class="currency">${currency}</span>`;
+
+        // Select first method by default
+        setTimeout(() => {
+            const firstMethod = document.querySelector('.payment-method');
+            if (firstMethod) {
+                selectMethod(firstMethod, 'telebirr');
+            }
+        }, 0);
+
+        function selectMethod(element, method) {
+            document.querySelectorAll('.payment-method').forEach(el => {
+                el.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            selectedMethod = method;
+            document.getElementById('pay-btn').disabled = false;
+        }
+
+        function cancelPayment() {
+            // Simulate Chapa cancel behavior
+            alert('Payment cancelled. You will be redirected.');
+            if (returnUrl) {
+                window.location.href = returnUrl;
+            } else {
+                window.history.back();
+            }
+        }
+
+        async function processPayment() {
+            const payBtn = document.getElementById('pay-btn');
+            const form = document.getElementById('payment-form');
+            const loading = document.getElementById('loading');
+
+            payBtn.disabled = true;
+            form.style.display = 'none';
+            loading.style.display = 'block';
+
+            // Simulate payment processing delay
+            await new Promise(r => setTimeout(r, 2000));
+
+            // Redirect to return URL with success indication
+            // The frontend will auto-verify on return
+            if (returnUrl) {
+                // Add tx_ref to return URL
+                const url = new URL(returnUrl, window.location.origin);
+                url.searchParams.set('tx_ref', txRef);
+                url.searchParams.set('status', 'completed');
+                window.location.href = url.toString();
+            } else {
+                alert('Payment completed successfully!');
+                window.history.back();
+            }
+        }
+
+        // Allow Enter key to submit
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && selectedMethod && !document.getElementById('pay-btn').disabled) {
+                processPayment();
+            }
+        });
+    </script>
+</body>
+</html>

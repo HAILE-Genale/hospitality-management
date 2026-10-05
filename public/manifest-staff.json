@@ -1,0 +1,22 @@
+{
+  "name": "Hospitality Hub – Staff",
+  "short_name": "Staff",
+  "description": "Staff dashboard for Hospitality Management",
+  "start_url": "/hospitality-management/public/staff.html",
+  "scope": "/hospitality-management/public/",
+  "display": "standalone",
+  "background_color": "#1a202c",
+  "theme_color": "#2b6cb0",
+  "icons": [
+    {
+      "src": "icons/staff-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

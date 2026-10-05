@@ -1,0 +1,392 @@
+/* ═══════════════════════════════════════════════════════════════
+   GLOBAL COMPONENTS — Buttons, animations, and shared utilities
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─────────────────────────────────────────────────────────────
+   BUTTONS
+   ───────────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Karla', sans-serif;
+  white-space: nowrap;
+}
+
+/* Primary gold button */
+.btn-gold {
+  background: linear-gradient(135deg, #D4AF37, #C09B20);
+  color: #0B0F19;
+  border: none;
+  box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+}
+
+.btn-gold:hover {
+  background: linear-gradient(135deg, #E8C547, #D4AF37);
+  box-shadow: 0 8px 32px rgba(212, 175, 55, 0.4);
+  transform: translateY(-2px);
+}
+
+.btn-gold:active {
+  transform: translateY(0);
+}
+
+/* Secondary button */
+.btn-secondary {
+  background: var(--surface-2);
+  color: #D4AF37;
+  border: 1.5px solid #D4AF37;
+}
+
+.btn-secondary:hover {
+  background: rgba(212, 175, 55, 0.12);
+  border-color: #E8C547;
+  transform: translateY(-2px);
+}
+
+.btn-secondary:active {
+  transform: translateY(0);
+}
+
+/* Ghost button — transparent with border */
+.btn-ghost {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(8px);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: translateY(-2px);
+}
+
+.btn-ghost:active {
+  transform: translateY(0);
+}
+
+/* Large button variant */
+.btn-lg {
+  padding: 14px 30px;
+  font-size: 1rem;
+  border-radius: 10px;
+}
+
+/* Full width button */
+.btn-full {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Disabled state */
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn:disabled:hover {
+  transform: none;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   ANIMATIONS
+   ───────────────────────────────────────────────────────────── */
+
+/* Fade in animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Slide up animation */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Bounce animation */
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+/* Pulse animation */
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Animation classes */
+.animate-fade-in {
+  animation: fadeIn 0.6s ease forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.6s ease forwards;
+}
+
+.animate-bounce {
+  animation: bounce 2s ease-in-out infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Animation delays */
+.delay-50 {
+  animation-delay: 50ms;
+}
+
+.delay-100 {
+  animation-delay: 100ms;
+}
+
+.delay-150 {
+  animation-delay: 150ms;
+}
+
+.delay-200 {
+  animation-delay: 200ms;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SECTIONS
+   ───────────────────────────────────────────────────────────── */
+
+.section {
+  padding: 80px 32px;
+}
+
+.section-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.section-header {
+  text-align: center;
+  margin-bottom: 56px;
+}
+
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold-muted);
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 16px;
+  font-size: 0.72rem;
+  color: #D4AF37;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.section-title {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.section-title-accent {
+  color: #D4AF37;
+}
+
+.section-subtitle {
+  color: var(--text-secondary);
+  max-width: 500px;
+  margin: 12px auto 0;
+  line-height: 1.75;
+  font-size: 0.95rem;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   GRID LAYOUTS
+   ───────────────────────────────────────────────────────────── */
+
+/* Auto-fit grid for cards */
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   UTILITIES
+   ───────────────────────────────────────────────────────────── */
+
+/* Responsive section padding */
+@media (max-width: 768px) {
+  .section {
+    padding: 60px 24px;
+  }
+
+  .section-header {
+    margin-bottom: 40px;
+  }
+
+  .grid-auto {
+    gap: 20px;
+  }
+
+  .grid-2,
+  .grid-4 {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .section {
+    padding: 40px 16px;
+  }
+
+  .section-header {
+    margin-bottom: 30px;
+  }
+
+  .grid-auto {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+  }
+
+  .btn-lg {
+    padding: 12px 24px;
+    font-size: 0.9rem;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   CTA BANNER
+   ───────────────────────────────────────────────────────────── */
+
+.cta-banner {
+  padding: 80px 32px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.cta-banner-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 70% 70% at 50% 50%,
+    rgba(212, 175, 55, 0.09) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+.cta-banner-content {
+  position: relative;
+  z-index: 1;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.cta-banner-title {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: clamp(1.7rem, 4vw, 2.8rem);
+  margin-bottom: 18px;
+  color: var(--text-primary);
+}
+
+.cta-banner-subtitle {
+  color: var(--text-secondary);
+  margin-bottom: 36px;
+  line-height: 1.75;
+}
+
+.cta-banner-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Responsive CTA banner */
+@media (max-width: 768px) {
+  .cta-banner {
+    padding: 60px 24px;
+  }
+
+  .cta-banner-title {
+    margin-bottom: 16px;
+  }
+
+  .cta-banner-subtitle {
+    margin-bottom: 28px;
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .cta-banner {
+    padding: 40px 16px;
+  }
+
+  .cta-banner-buttons {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cta-banner-buttons .btn {
+    width: 100%;
+  }
+}

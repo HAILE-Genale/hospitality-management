@@ -1,0 +1,15 @@
+# Serve uploaded images directly, block PHP execution
+RewriteEngine On
+
+# Block PHP files from being executed in uploads
+<FilesMatch "\.php$">
+  Deny from all
+</FilesMatch>
+
+# Allow image files to be served
+<FilesMatch "\.(jpg|jpeg|png|gif|webp|avif|svg|ico)$">
+  Require all granted
+</FilesMatch>
+
+# Prevent directory listing
+Options -Indexes

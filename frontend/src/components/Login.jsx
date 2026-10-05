@@ -114,13 +114,13 @@ const Login = ({ onLogin }) => {
       }}>
         <div className="animate-slide-up" style={{ width: '100%', maxWidth: 460 }}>
 
-          {/* Back to landing */}
+          {/* Back to Staff Portal */}
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/staff')}
             className="btn btn-ghost"
             style={{ marginBottom: 24, padding: '6px 10px', fontSize: '0.8rem', color: 'var(--text-muted)' }}
           >
-            <ArrowLeft size={14} /> Back to home
+            <ArrowLeft size={14} /> Back to Staff Portal
           </button>
 
           {/* Header */}

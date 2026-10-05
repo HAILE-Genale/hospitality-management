@@ -293,7 +293,8 @@ const Reports = () => {
     })();
   },[tab,from,to,branch]);
 
-  const csvUrl=`${API_BASE}?action=report_csv&type=${tab}&from=${from}&to=${to}&branch_id=${branch}`;
+  const pdfUrl=`${API_BASE}?action=report_pdf&type=${tab}&from=${from}&to=${to}&branch_id=${branch}`;
+  const allPdfUrl=`${API_BASE}?action=report_all_pdf&from=${from}&to=${to}&branch_id=${branch}`;
   const summary=data?.summary||{};
   const columns=data?.columns||[];
   const rows=data?.rows||[];
@@ -304,7 +305,7 @@ const Reports = () => {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"24px",flexWrap:"wrap",gap:"16px"}}>
         <div>
           <h2 style={{fontSize:"1.75rem",fontWeight:"700",margin:0,letterSpacing:"-0.025em"}}>Reports & Analytics</h2>
-          <p className="text-muted text-sm">Operational reports with charts, tables and CSV export.</p>
+          <p className="text-muted text-sm">All 9 operational reports with live charts, detailed tables and one-click full PDF export.</p>
         </div>
         <div style={{display:"flex",gap:"12px",flexWrap:"wrap",alignItems:"center"}}>
           <input type="date" className="input-field" value={from} onChange={e=>setFrom(e.target.value)} style={{width:"150px"}}/>
@@ -313,8 +314,11 @@ const Reports = () => {
           <select className="input-field" value={branch} onChange={e=>setBranch(Number(e.target.value))} style={{width:"150px"}}>
             {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
-          <a href={csvUrl} download style={{background:"rgba(212,175,55,0.1)",border:"1px solid var(--surface-border)",color:"var(--secondary)",padding:"10px 16px",borderRadius:"8px",textDecoration:"none",display:"flex",alignItems:"center",gap:"8px",fontWeight:"600",fontSize:"0.9rem"}}>
-            <Download size={16}/> Export CSV
+<a href={allPdfUrl} download style={{background:"linear-gradient(135deg,var(--primary),var(--secondary))",border:"none",color:"white",padding:"10px 18px",borderRadius:"8px",textDecoration:"none",display:"flex",alignItems:"center",gap:"8px",fontWeight:"700",fontSize:"0.9rem",boxShadow:"0 4px 14px rgba(212,175,55,0.3)"}}>
+            <FileText size={16}/> Export Full Report (PDF)
+          </a>
+          <a href={pdfUrl} download style={{background:"rgba(15,23,42,0.4)",border:"1px solid var(--surface-border)",color:"var(--text-secondary)",padding:"10px 16px",borderRadius:"8px",textDecoration:"none",display:"flex",alignItems:"center",gap:"8px",fontWeight:"600",fontSize:"0.9rem"}}>
+            <Download size={16}/> Current tab
           </a>
         </div>
       </div>

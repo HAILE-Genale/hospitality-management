@@ -12,6 +12,11 @@ RewriteRule ^ index.html [L]
   Header set Expires "0"
 </FilesMatch>
 
+# Allow service worker and manifest to be cached
+<FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+  Header set Cache-Control "public, max-age=0, must-revalidate"
+</FilesMatch>
+
 # Hashed build assets can be cached strongly.
 <IfModule mod_expires.c>
   ExpiresActive On

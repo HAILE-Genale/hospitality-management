@@ -1,0 +1,22 @@
+{
+  "name": "Hospitality Hub – Guest",
+  "short_name": "Guest",
+  "description": "Customer‑facing ordering and reservation portal",
+  "start_url": "/hospitality-management/public/",
+  "scope": "/hospitality-management/public/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ed8936",
+  "icons": [
+    {
+      "src": "icons/customer-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/customer-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

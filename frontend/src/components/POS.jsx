@@ -208,7 +208,11 @@ const POS = () => {
       try {
         const res = await fetch(`${API_BASE}?action=menu&branch_id=1`, { credentials: 'same-origin' });
         const data = await res.json();
-        const cats = (data.categories || []).filter((c) => c.items && c.items.length > 0);
+        // Hidden categories/items must not be sellable from the POS either.
+        const cats = (data.categories || [])
+          .filter((c) => Number(c.is_active) !== 0)
+          .map((c) => ({ ...c, items: (c.items || []).filter((i) => Number(i.is_active) !== 0) }))
+          .filter((c) => c.items.length > 0);
         setCategories(cats);
         const all = cats.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id })));
         setItems(all);

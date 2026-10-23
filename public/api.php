@@ -89,6 +89,13 @@ case 'menu_delete_category':
     requireRole(curUser($db),['admin','manager']);
     $id=(int)($input['id']??0);
     if(!$id) Response::json(['error'=>'Category id required'],422);
+    $cat=$db->one("SELECT id,name FROM menu_categories WHERE id=?",[$id]);
+    if(!$cat) Response::json(['error'=>'Category not found'],404);
+    // Never destroy sales history: categories that appear in orders can only be hidden.
+    $used=$db->one("SELECT COUNT(*) AS c FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id WHERE mi.category_id=?",[$id]);
+    if((int)($used['c']??0)>0){
+        Response::json(['error'=>'This category contains items used in existing orders and cannot be permanently deleted. Hide it from the menu instead.'],409);
+    }
     $db->execute("DELETE FROM menu_items WHERE category_id=?",[$id]);
     $db->execute("DELETE FROM menu_categories WHERE id=?",[$id]);
     Response::json(['success'=>true]);
@@ -122,6 +129,7 @@ case 'menu_update_item':
     requireRole(curUser($db),['admin','manager']);
     $id=(int)($input['id']??0);
     if(!$id) Response::json(['error'=>'Item id required'],422);
+    if(!$db->one("SELECT id FROM menu_items WHERE id=?",[$id])) Response::json(['error'=>'Item not found'],404);
     $cat=isset($input['category_id']) ? (int)$input['category_id'] : null;
     $name=isset($input['name']) ? trim($input['name']) : null;
     $price=isset($input['price']) ? (float)$input['price'] : null;
@@ -143,11 +151,18 @@ case 'menu_update_item':
     Response::json(['success'=>true]);
 
 case 'menu_delete_item':
+case 'menu_hard_delete_item':
     if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
     requireRole(curUser($db),['admin','manager']);
     $id=(int)($input['id']??0);
     if(!$id) Response::json(['error'=>'Item id required'],422);
-    $db->execute("DELETE FROM order_items WHERE menu_item_id=?",[$id]);
+    $item=$db->one("SELECT id,name FROM menu_items WHERE id=?",[$id]);
+    if(!$item) Response::json(['error'=>'Item not found'],404);
+    // Hard delete means the row is gone for good. Keep order/receipt history intact.
+    $used=$db->one("SELECT COUNT(*) AS c FROM order_items WHERE menu_item_id=?",[$id]);
+    if((int)($used['c']??0)>0){
+        Response::json(['error'=>'This item appears in existing orders and cannot be permanently deleted. Hide it from the menu instead.'],409);
+    }
     $db->execute("DELETE FROM menu_items WHERE id=?",[$id]);
     Response::json(['success'=>true]);
 

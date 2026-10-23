@@ -53,7 +53,7 @@ const MenuManager = ({ user }) => {
   };
 
   const handleDeleteCategory = async (catId) => {
-    if (!confirm("Delete this category and all its items?")) return;
+    if (!confirm("Permanently delete this category and its items? This cannot be undone. Categories with sales history can only be hidden.")) return;
     try {
       const res = await fetch(`${API_BASE}?action=menu_delete_category`, {
         method: "POST", credentials: "same-origin",
@@ -104,16 +104,16 @@ const MenuManager = ({ user }) => {
   };
 
   const handleDeleteItem = async (itemId) => {
-    if (!confirm("Delete this menu item?")) return;
+    if (!confirm("Permanently delete this menu item? This cannot be undone. Items with sales history can only be hidden.")) return;
     try {
-      const res = await fetch(`${API_BASE}?action=menu_delete_item`, {
+      const res = await fetch(`${API_BASE}?action=menu_hard_delete_item`, {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: itemId })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
-      notify("Item deleted!");
+      notify("Item permanently deleted!");
       loadMenu();
     } catch (e) { notify(e.message, "error"); }
   };
@@ -162,7 +162,10 @@ const MenuManager = ({ user }) => {
       <div className="flex-between" style={{ flexWrap: "wrap", gap: "16px" }}>
         <div>
           <h2 style={{ fontSize: "1.75rem", fontWeight: "700", margin: 0, letterSpacing: "-0.025em" }}>Menu Management</h2>
-          <p className="text-muted text-sm">Manage categories and items for your menu.</p>
+          <p className="text-muted text-sm">Edit, hide or permanently delete categories and items.</p>
+          <p className="text-muted text-xs" style={{ marginTop: "4px" }}>
+            Hide removes an item from the customer menu but keeps it here. Delete is permanent and is blocked when the item has sales history.
+          </p>
         </div>
         <div style={{ display: "flex", gap: "10px" }}>
           <button className="btn btn-secondary" onClick={() => { setCatForm({ id: null, name: "", sort_order: 0 }); setShowCatModal(true); }}>
@@ -208,7 +211,7 @@ const MenuManager = ({ user }) => {
                 <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                   <button className="btn btn-ghost text-xs" style={{ padding: "4px 8px" }} title="Edit Category" onClick={(e) => { e.stopPropagation(); setCatForm({ id: cat.id, name: cat.name, sort_order: cat.sort_order || 0 }); setShowCatModal(true); }}><Edit2 size={13} /></button>
                   <button className="btn btn-ghost text-xs" style={{ padding: "4px 8px" }} title={Number(cat.is_active) !== 0 ? "Hide Category" : "Show Category"} onClick={(e) => { e.stopPropagation(); handleToggleCategory(cat.id); }}>{Number(cat.is_active) !== 0 ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-                  <button className="btn btn-ghost text-xs" style={{ padding: "4px 8px", color: "var(--danger)" }} title="Delete Category" onClick={(e) => { e.stopPropagation(); handleDeleteCategory(cat.id); }}><Trash2 size={13} /></button>
+                  <button className="btn btn-ghost text-xs" style={{ padding: "4px 8px", color: "var(--danger)" }} title="Hard Delete Category (permanent)" onClick={(e) => { e.stopPropagation(); handleDeleteCategory(cat.id); }}><Trash2 size={13} /></button>
                   <button className="btn btn-ghost text-xs" style={{ padding: "4px 10px" }} onClick={(e) => { e.stopPropagation(); setItemForm({ id: null, category_id: cat.id, name: "", description: "", price: "", image: "" }); setShowItemModal(true); }}><Plus size={13} /> Add Item</button>
                   {expandedCat === cat.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </div>
@@ -235,7 +238,7 @@ const MenuManager = ({ user }) => {
                               <div style={{ display: "flex", gap: "4px" }}>
                                 <button className="btn btn-ghost" style={{ padding: "2px 6px" }} title="Edit Item" onClick={() => { setItemForm({ id: item.id, category_id: cat.id, name: item.name, description: item.description || "", price: item.price, image: item.image || "" }); setShowItemModal(true); }}><Edit2 size={13} /></button>
                                 <button className="btn btn-ghost" style={{ padding: "2px 6px" }} title={Number(item.is_active) !== 0 ? "Hide Item" : "Show Item"} onClick={() => handleToggleItem(item.id)}>{Number(item.is_active) !== 0 ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-                                <button className="btn btn-ghost" style={{ padding: "2px 6px", color: "var(--danger)" }} title="Delete Item" onClick={() => handleDeleteItem(item.id)}><Trash2 size={13} /></button>
+                                <button className="btn btn-ghost" style={{ padding: "2px 6px", color: "var(--danger)" }} title="Hard Delete Item (permanent)" onClick={() => handleDeleteItem(item.id)}><Trash2 size={13} /></button>
                               </div>
                             </div>
                             {item.description && <div className="text-muted text-xs" style={{ marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>}

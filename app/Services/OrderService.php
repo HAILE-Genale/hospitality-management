@@ -13,7 +13,10 @@ class OrderService {
             $subtotal=0;
             $resolved=[];
             foreach($items as $item){
-                $p=$db->one("SELECT * FROM menu_items WHERE id=? AND branch_id=? AND is_active=1",[(int)$item['menu_item_id'],$branch]);
+                $p=$db->one("SELECT mi.* FROM menu_items mi
+                             JOIN menu_categories mc ON mc.id=mi.category_id
+                             WHERE mi.id=? AND mi.branch_id=? AND mi.is_active=1 AND mc.is_active=1",
+                             [(int)$item['menu_item_id'],$branch]);
                 if(!$p) throw new \InvalidArgumentException('Invalid menu item');
                 $qty=max(1,(float)$item['quantity']);
                 $line=$qty*(float)$p['price'];

@@ -58,8 +58,9 @@ case 'logout':
 /* ============ MENU ============ */
 case 'menu':
     $branch=(int)($_GET['branch_id']??1);
-    $cats=$db->all("SELECT * FROM menu_categories WHERE branch_id=? AND is_active=1 ORDER BY sort_order,name",[$branch]);
-    foreach($cats as &$c) $c['items']=$db->all("SELECT id,name,description,price,image FROM menu_items WHERE category_id=? AND is_active=1 ORDER BY name",[$c['id']]);
+    $cats=$db->all("SELECT * FROM menu_categories WHERE branch_id=? ORDER BY sort_order,name",[$branch]);
+    foreach($cats as &$c) $c['items']=$db->all("SELECT id,name,description,price,image,is_active FROM menu_items WHERE category_id=? ORDER BY name",[$c['id']]);
+    unset($c);
     Response::json(['branch_id'=>$branch,'categories'=>$cats]);
 
 case 'menu_add_category':
@@ -68,8 +69,40 @@ case 'menu_add_category':
     $branch=(int)($input['branch_id']??1);
     $name=trim($input['name']??'');
     if($name==='') Response::json(['error'=>'Category name required'],422);
-    $id=$db->insert("INSERT INTO menu_categories(branch_id,name,sort_order) VALUES(?,?,?)",[$branch,$name,(int)($input['sort_order']??0)]);
+    $id=$db->insert("INSERT INTO menu_categories(branch_id,name,sort_order,is_active) VALUES(?,?,?,1)",[$branch,$name,(int)($input['sort_order']??0)]);
     Response::json(['success'=>true,'id'=>$id]);
+
+case 'menu_update_category':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Category id required'],422);
+    $name=trim($input['name']??'');
+    if($name==='') Response::json(['error'=>'Category name required'],422);
+    $sort_order=(int)($input['sort_order']??0);
+    $is_active=isset($input['is_active']) ? (int)$input['is_active'] : 1;
+    $db->execute("UPDATE menu_categories SET name=?, sort_order=?, is_active=? WHERE id=?",[$name,$sort_order,$is_active,$id]);
+    Response::json(['success'=>true]);
+
+case 'menu_delete_category':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Category id required'],422);
+    $db->execute("DELETE FROM menu_items WHERE category_id=?",[$id]);
+    $db->execute("DELETE FROM menu_categories WHERE id=?",[$id]);
+    Response::json(['success'=>true]);
+
+case 'menu_toggle_category':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Category id required'],422);
+    $cat=$db->one("SELECT is_active FROM menu_categories WHERE id=?",[$id]);
+    if(!$cat) Response::json(['error'=>'Category not found'],404);
+    $new= ((int)$cat['is_active'])===1?0:1;
+    $db->execute("UPDATE menu_categories SET is_active=? WHERE id=?",[$new,$id]);
+    Response::json(['success'=>true,'is_active'=>$new]);
 
 case 'menu_add_item':
     if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
@@ -80,12 +113,75 @@ case 'menu_add_item':
     $price=(float)($input['price']??0);
     $image=$input['image']??'';
     if(!$cat || $name==='') Response::json(['error'=>'Category and name required'],422);
-    $id=$db->insert("INSERT INTO menu_items(branch_id,category_id,name,description,price,image) VALUES(?,?,?,?,?,?)",
+    $id=$db->insert("INSERT INTO menu_items(branch_id,category_id,name,description,price,image,is_active) VALUES(?,?,?,?,?,?,1)",
         [$branch,$cat,$name,$input['description']??null,$price,$image]);
     Response::json(['success'=>true,'id'=>$id]);
 
+case 'menu_update_item':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Item id required'],422);
+    $cat=isset($input['category_id']) ? (int)$input['category_id'] : null;
+    $name=isset($input['name']) ? trim($input['name']) : null;
+    $price=isset($input['price']) ? (float)$input['price'] : null;
+    $description=array_key_exists('description',$input) ? $input['description'] : null;
+    $image=array_key_exists('image',$input) ? $input['image'] : null;
+    $is_active=isset($input['is_active']) ? (int)$input['is_active'] : null;
+
+    $fields=[]; $params=[];
+    if($cat!==null){ $fields[]='category_id=?'; $params[]=$cat; }
+    if($name!==null && $name!==''){ $fields[]='name=?'; $params[]=$name; }
+    if($price!==null){ $fields[]='price=?'; $params[]=$price; }
+    if(array_key_exists('description',$input)){ $fields[]='description=?'; $params[]=$input['description']; }
+    if(array_key_exists('image',$input)){ $fields[]='image=?'; $params[]=$input['image']; }
+    if($is_active!==null){ $fields[]='is_active=?'; $params[]=$is_active; }
+    if(empty($fields)) Response::json(['error'=>'No fields to update'],422);
+    $params[]=$id;
+    $sql='UPDATE menu_items SET '.implode(', ',$fields).' WHERE id=?';
+    $db->execute($sql,$params);
+    Response::json(['success'=>true]);
+
+case 'menu_delete_item':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Item id required'],422);
+    $db->execute("DELETE FROM order_items WHERE menu_item_id=?",[$id]);
+    $db->execute("DELETE FROM menu_items WHERE id=?",[$id]);
+    Response::json(['success'=>true]);
+
+case 'menu_toggle_item':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager']);
+    $id=(int)($input['id']??0);
+    if(!$id) Response::json(['error'=>'Item id required'],422);
+    $item=$db->one("SELECT is_active FROM menu_items WHERE id=?",[$id]);
+    if(!$item) Response::json(['error'=>'Item not found'],404);
+    $new=((int)$item['is_active'])===1?0:1;
+    $db->execute("UPDATE menu_items SET is_active=? WHERE id=?",[$new,$id]);
+    Response::json(['success'=>true,'is_active'=>$new]);
+
 case 'branches':
     Response::json($db->all("SELECT * FROM branches ORDER BY name"));
+
+case 'upload_image':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    requireRole(curUser($db),['admin','manager','cashier']);
+    if(empty($_FILES['image']) && empty($_FILES['file'])) Response::json(['error'=>'No image uploaded'],422);
+    $file = $_FILES['image'] ?? $_FILES['file'];
+    if($file['error'] !== UPLOAD_ERR_OK) Response::json(['error'=>'Upload failed'],422);
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    $allowed = ['jpg','jpeg','png','gif','webp','avif'];
+    if(!in_array($ext,$allowed,true)) Response::json(['error'=>'Invalid image type'],422);
+    $dir = __DIR__.'/uploads';
+    if(!is_dir($dir)) @mkdir($dir,0755,true);
+    $name = 'menu_'.uniqid().'.'.$ext;
+    $target = $dir.'/'.$name;
+    if(!move_uploaded_file($file['tmp_name'],$target)) Response::json(['error'=>'Failed to save image'],500);
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off') ? 'https' : 'http';
+    $url = $scheme.'://'.($_SERVER['HTTP_HOST']??'localhost').dirname($_SERVER['SCRIPT_NAME']).'/uploads/'.$name;
+    Response::json(['success'=>true,'url'=>$url,'path'=>$url]);
 
 /* ============ CLIENT SIGN-UP (customer-facing, no auth) ============ */
 case 'register_client':
@@ -145,10 +241,12 @@ case 'public_menu':
     $branchInfo=$db->one("SELECT * FROM branches WHERE id=?",[$branch]) ?: [];
     $cats=$db->all("SELECT * FROM menu_categories WHERE branch_id=? AND is_active=1 ORDER BY sort_order,name",[$branch]);
     foreach($cats as &$c){
-        $c['items']=$db->all("SELECT id,name,description,price,is_active FROM menu_items WHERE category_id=? ORDER BY name",[$c['id']]);
+        // Only show items that are not hidden; hidden items are soft-disabled by staff.
+        $c['items']=$db->all("SELECT id,name,description,price,image,is_active FROM menu_items WHERE category_id=? AND is_active=1 ORDER BY name",[$c['id']]);
         foreach($c['items'] as &$it){ $it['available']=(int)$it['is_active']===1; unset($it['is_active']); }
         unset($it);
     }
+    unset($c);
     Response::json(['business'=>$business,'branch'=>$branchInfo,'categories'=>$cats]);
 
 case 'verify':

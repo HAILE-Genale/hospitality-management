@@ -17,6 +17,7 @@ import Settings from './components/Settings';
 import PublicMenu from './components/PublicMenu';
 import MenuManager from './components/MenuManager';
 import UserManager from './components/UserManager';
+import StaffScan from './components/StaffScan';
 
 const ROLE_KEYS = {
   'Administrator': 'admin',
@@ -125,10 +126,12 @@ function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/menu" element={<PublicMenu onCreateClient={handleClientLogin} />} />
+        <Route path="/verify/:type/:no" element={<Verify />} />
         <Route path="/" element={<AppLayout user={user} onLogout={handleLogout} />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard user={user} />} />
           <Route path="pos" element={<POS />} />
+          <Route path="scan" element={<StaffScan />} />
           <Route path="hotel" element={<Hotel user={user} />} />
           <Route path="kitchen" element={<Kitchen />} />
           <Route path="delivery" element={<Delivery user={user} />} />

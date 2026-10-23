@@ -17,11 +17,13 @@ import {
   ChevronRight,
   UtensilsCrossed,
   Users,
+  ScanLine,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard',       roles: null },
   { to: '/pos',          icon: <Monitor size={18} />,         label: 'POS System',      roles: ['admin','manager','cashier'] },
+  { to: '/scan',         icon: <ScanLine size={18} />,        label: 'Scan & Verify',   roles: ['admin','manager','cashier'] },
   { to: '/hotel',        icon: <BedDouble size={18} />,       label: 'Hotel Rooms',     roles: ['admin','manager'] },
   { to: '/kitchen',      icon: <ChefHat size={18} />,         label: 'Kitchen Display', roles: ['admin','manager','kitchen'] },
   { to: '/delivery',     icon: <Truck size={18} />,           label: 'Delivery',        roles: ['admin','manager','driver'] },

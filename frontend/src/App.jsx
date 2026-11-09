@@ -20,6 +20,7 @@ import Settings from './components/Settings';
 import PublicMenu from './components/PublicMenu';
 import MenuManager from './components/MenuManager';
 import UserManager from './components/UserManager';
+import StaffScan from './components/StaffScan';
 
 /* ── Role normalisation ── */
 const ROLE_KEYS = {
@@ -180,6 +181,7 @@ function App() {
         >
           <Route path="dashboard" element={<Dashboard user={user} />} />
           <Route path="pos" element={<POS />} />
+          <Route path="scan" element={<StaffScan />} />
           <Route path="hotel" element={<Hotel user={user} />} />
           <Route path="kitchen" element={<Kitchen />} />
           <Route path="delivery" element={<Delivery user={user} />} />

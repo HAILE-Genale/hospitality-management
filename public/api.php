@@ -440,7 +440,7 @@ case 'verify':
         $o['delivery_status']=$db->one("SELECT status FROM delivery_orders WHERE order_id=? LIMIT 1",[$o['id']])['status']??null;
         $o['kitchen_status']=$db->one("SELECT status FROM kitchen_orders WHERE order_id=? LIMIT 1",[$o['id']])['status']??null;
         $o['items']=$db->all("SELECT mi.name,oi.quantity,oi.unit_price FROM order_items oi JOIN menu_items mi ON mi.id=oi.menu_item_id WHERE oi.order_id=?",[$o['id']]);
-        $o['payment']=$db->one("SELECT gateway,reference,amount,currency,status FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1",[$o['id']]);
+        $o['payment']=$db->one("SELECT gateway,reference,amount,currency,status,paid_at,metadata FROM payments WHERE order_id=? ORDER BY id DESC LIMIT 1",[$o['id']]);
         Response::json(['type'=>'order','record'=>$o]);
     }
     if($type==='reservation'){
@@ -726,6 +726,7 @@ case 'orders':
     $pStatus = $paymentResult['status'] === 'paid' ? 'paid' : 'pending';
     $db->execute("INSERT INTO payments(order_id,gateway,reference,amount,currency,status,metadata,paid_at) VALUES(?,?,?,?,?,?,?,?)",
         [$id,$gateway,$pRef,$input['total'] ?? 0,$input['currency'] ?? 'ETB',$pStatus,json_encode($paymentResult), $pStatus==='paid'?date('Y-m-d H:i:s'):null]);
+    if($pStatus==='paid') $db->execute("UPDATE orders SET payment_status='paid' WHERE id=?",[$id]);
     Response::json(['success'=>true,'order_id'=>$id,'payment'=>$paymentResult,'payment_status'=>$pStatus],201);
 
 case 'order_status':
@@ -863,6 +864,7 @@ $total=(float)($input['total']??0);
     }
     $db->execute("INSERT INTO payments(order_id,gateway,reference,amount,currency,status,metadata,paid_at) VALUES(?,?,?,?,?,?,?,?)",
        [$oid,$gateway,$pRef,$total,$input['currency']??$config['chapa']['currency'],$pStatus,json_encode(array_merge(is_array($paymentResult)?$paymentResult:[],$deliveryMeta?:[])),$pStatus==='paid'?date('Y-m-d H:i:s'):null]);
+    if($pStatus==='paid') $db->execute("UPDATE orders SET payment_status='paid' WHERE id=?",[$oid]);
 
     // A delivery QR is only generated once this order's payment is actually
     // paid — cash records as paid immediately, Chapa only after backend
@@ -888,9 +890,76 @@ case 'payment':
     $result=$gateway->initiate(\App\Services\PaymentService::resolveUrls($input));
     $ref=$result['reference']??('PEND-'.bin2hex(random_bytes(5)));
     $status=$result['status']==='paid'?'paid':'pending';
+    $payOrderId=(int)($input['order_id']??0);
     $db->execute("INSERT INTO payments(order_id,gateway,reference,amount,currency,status,metadata,paid_at) VALUES(?,?,?,?,?,?,?,?)",
        [$input['order_id']??null,$gatewayName,$ref,$input['amount'],$input['currency']??$config['chapa']['currency'],$status,json_encode($result),$status==='paid'?date('Y-m-d H:i:s'):null]);
+    if($payOrderId && $status==='paid'){
+        $db->execute("UPDATE orders SET payment_status='paid', status=IF(status IN ('new','confirmed'),'paid',status) WHERE id=?",[$payOrderId]);
+    }
     Response::json($result);
+
+case 'order_mark_paid':
+    if($_SERVER['REQUEST_METHOD']!=='POST') Response::json(['error'=>'POST required'],405);
+    $staff=curUser($db);
+    requireRole($staff,['admin','manager','cashier']);
+    $orderId=(int)($input['order_id']??0);
+    if(!$orderId && trim($input['order_no']??'')!==''){
+        $found=$db->one("SELECT id FROM orders WHERE order_no=?",[trim($input['order_no'])]);
+        $orderId=(int)($found['id']??0);
+    }
+    if(!$orderId) Response::json(['error'=>'Order id or order number required'],422);
+    $order=$db->one("SELECT o.*, b.currency FROM orders o LEFT JOIN branches b ON b.id=o.branch_id WHERE o.id=?",[$orderId]);
+    if(!$order) Response::json(['error'=>'Order not found'],404);
+    if($order['status']==='cancelled') Response::json(['error'=>'Cancelled orders cannot be marked as paid'],409);
+
+    $already=$db->one("SELECT gateway,reference,amount,currency,status,paid_at,metadata FROM payments WHERE order_id=? AND status='paid' ORDER BY id DESC LIMIT 1",[$orderId]);
+    if($already || $order['payment_status']==='paid'){
+        Response::json([
+            'success'=>true,
+            'already_paid'=>true,
+            'order_id'=>$orderId,
+            'order_no'=>$order['order_no'],
+            'order_status'=>$order['status'],
+            'payment_status'=>'paid',
+            'payment'=>$already,
+        ]);
+    }
+
+    $gateway=strtolower(trim($input['gateway']??'cash'));
+    if(!in_array($gateway,['cash','card','bank','telebirr','chapa'],true)) $gateway='cash';
+    $amount=isset($input['amount']) ? (float)$input['amount'] : (float)$order['total'];
+    if($amount<=0) Response::json(['error'=>'Payment amount must be greater than zero'],422);
+
+    $reference='PAY-'.date('YmdHis').'-'.strtoupper(bin2hex(random_bytes(3)));
+    $metadata=[
+        'source'=>'staff_scan',
+        'method'=>$gateway,
+        'marked_by'=>['id'=>$staff['id'],'name'=>$staff['name'],'email'=>$staff['email']],
+        'order_no'=>$order['order_no'],
+    ];
+
+    $db->begin();
+    try {
+        $db->execute("INSERT INTO payments(order_id,gateway,reference,amount,currency,status,metadata,paid_at) VALUES(?,?,?,?,?,'paid',?,NOW())",
+            [$orderId,$gateway,$reference,$amount,$order['currency']??'ETB',json_encode($metadata)]);
+        $db->execute("UPDATE orders SET payment_status='paid', status=IF(status IN ('new','confirmed'),'paid',status) WHERE id=?",[$orderId]);
+        $db->commit();
+    } catch(\Throwable $e){
+        $db->rollback();
+        throw $e;
+    }
+
+    $payment=$db->one("SELECT gateway,reference,amount,currency,status,paid_at,metadata FROM payments WHERE reference=?",[$reference]);
+    $fresh=$db->one("SELECT status,payment_status FROM orders WHERE id=?",[$orderId]);
+    Response::json([
+        'success'=>true,
+        'already_paid'=>false,
+        'order_id'=>$orderId,
+        'order_no'=>$order['order_no'],
+        'order_status'=>$fresh['status']??$order['status'],
+        'payment_status'=>'paid',
+        'payment'=>$payment,
+    ]);
 
 case 'payments':
     Response::json($db->all("SELECT p.*,o.order_no FROM payments p LEFT JOIN orders o ON o.id=p.order_id ORDER BY p.id DESC LIMIT 200"));
@@ -1356,7 +1425,7 @@ default: Response::json(['error'=>'Unknown action'],404);
 function fulfillPaidOrder(Database $db, int $orderId, array $paymentMeta=[]): ?array {
     $o=$db->one("SELECT id,order_no,order_type,branch_id FROM orders WHERE id=? LIMIT 1",[$orderId]);
     if(!$o) return null;
-    $db->execute("UPDATE orders SET status='confirmed' WHERE id=? AND status IN ('new','pending_payment')",[$orderId]);
+    $db->execute("UPDATE orders SET status='confirmed', payment_status='paid' WHERE id=? AND status IN ('new','pending_payment')",[$orderId]);
     $ko=$db->one("SELECT id FROM kitchen_orders WHERE order_id=? LIMIT 1",[$orderId]);
     if(!$ko) $db->execute("INSERT INTO kitchen_orders(order_id,status) VALUES(?,?)",[$orderId,'new']);
     if(($o['order_type']??'dine_in')==='delivery'){

@@ -772,7 +772,7 @@ const loadTrack = async (e) => {
             {business}<br /><span style={{ color: "var(--primary)" }}>Experience</span>
           </h1>
           <p style={{ color: "rgba(255,255,255,0.75)", fontSize: "1.1rem", maxWidth: "540px", margin: "0 0 36px" }}>
-            Authentic cuisine, luxury stays & seamless delivery â€” all in one place.
+            Authentic cuisine, luxury stays & seamless delivery - all in one place.
           </p>
           <div className="public-hero-actions" style={{ display: "flex", gap: "14px", flexWrap: "wrap", justifyContent: "center" }}>
             <button className="btn btn-primary" style={{ padding: "14px 32px", fontSize: "1rem" }} onClick={() => setView("menu")}><Utensils size={18} /> Order Food</button>
@@ -808,7 +808,7 @@ const loadTrack = async (e) => {
         </div>
       </div>
       <div style={{ background: "var(--background)", borderTop: "1px solid var(--surface-border)", padding: "24px", textAlign: "center" }}>
-        <p className="text-muted text-sm">Â© {new Date().getFullYear()} {business} â€” All rights reserved.</p>
+        <p className="text-muted text-sm">Copyright {new Date().getFullYear()} {business} - All rights reserved.</p>
         {branch.phone && <p className="text-muted text-sm" style={{ marginTop: "4px" }}><Phone size={13} style={{ verticalAlign: "-2px", marginRight: "4px" }} />{branch.phone}</p>}
       </div>
     </div>
@@ -840,7 +840,7 @@ const loadTrack = async (e) => {
         </div>
       )}
       <div className="public-content" style={{ maxWidth: "960px", margin: "0 auto", padding: "28px 24px 80px" }}>
-        {loadingMenu && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "60px" }}>Loading menuâ€¦</div>}
+        {loadingMenu && <div className="text-muted text-sm" style={{ textAlign: "center", padding: "60px" }}>Loading menu...</div>}
         {menuData && menuData.categories.filter(c => !activeCat || c.id === activeCat).map(c => (
           <div key={c.id} style={{ marginBottom: "36px" }}>
             <h2 style={{ fontSize: "1.3rem", fontWeight: "700", margin: "0 0 16px", paddingBottom: "10px", borderBottom: "2px solid var(--primary)", display: "inline-block" }}>{c.name}</h2>
@@ -900,7 +900,7 @@ const loadTrack = async (e) => {
                   <div key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid var(--surface-border)" }}>
                     <div>
                       <div style={{ fontWeight: "600", fontSize: "0.9rem" }}>{item.name}</div>
-                      <div style={{ color: "var(--primary)", fontWeight: "700", fontSize: "0.85rem" }}>{fmt(item.price)} ETB Ã— {item.qty}</div>
+                      <div style={{ color: "var(--primary)", fontWeight: "700", fontSize: "0.85rem" }}>{fmt(item.price)} ETB x {item.qty}</div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <button onClick={() => removeFromCart(item.id)} style={{ width: "28px", height: "28px", borderRadius: "50%", border: "1px solid var(--surface-border)", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Minus size={13} /></button>

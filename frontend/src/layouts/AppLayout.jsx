@@ -17,12 +17,14 @@ import {
   ChevronRight,
   UtensilsCrossed,
   Users,
+  ScanLine,
 } from 'lucide-react';
 import ScanVerifyButton from '../components/ScanVerifyButton';
 
 const NAV_ITEMS = [
   { to: '/staff/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard',       roles: null },
   { to: '/staff/pos',          icon: <Monitor size={18} />,         label: 'POS System',      roles: ['admin','manager','cashier'] },
+  { to: '/staff/scan',         icon: <ScanLine size={18} />,        label: 'Scan & Verify',   roles: ['admin','manager','cashier'] },
   { to: '/staff/hotel',        icon: <BedDouble size={18} />,       label: 'Hotel Rooms',     roles: ['admin','manager'] },
   { to: '/staff/kitchen',      icon: <ChefHat size={18} />,         label: 'Kitchen Display', roles: ['admin','manager','kitchen'] },
   { to: '/staff/delivery',     icon: <Truck size={18} />,           label: 'Delivery',        roles: ['admin','manager','driver'] },

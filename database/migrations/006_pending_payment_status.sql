@@ -5,6 +5,6 @@
 SET FOREIGN_KEY_CHECKS=0;
 
 ALTER TABLE orders
-  MODIFY status ENUM('new','pending_payment','confirmed','preparing','ready','served','out_for_delivery','delivered','cancelled') NOT NULL DEFAULT 'new';
+  MODIFY status ENUM('new','pending_payment','confirmed','preparing','ready','served','out_for_delivery','delivered','cancelled','paid') NOT NULL DEFAULT 'new';
 
 SET FOREIGN_KEY_CHECKS=1;

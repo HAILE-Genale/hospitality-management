@@ -20,7 +20,7 @@ const Verify = () => {
   const statusLabel = {
     new: 'New', confirmed: 'Confirmed', preparing: 'Preparing', ready: 'Ready', served: 'Served',
     out_for_delivery: 'Out for Delivery', delivered: 'Delivered', cancelled: 'Cancelled',
-    pending: 'Pending', checked_in: 'Checked In', checked_out: 'Checked Out',
+    pending: 'Pending', checked_in: 'Checked In', checked_out: 'Checked Out', paid: 'Paid',
   };
 
   const handlePrint = () => window.print();
@@ -47,6 +47,8 @@ const Verify = () => {
         {data && data.record && (() => {
           const r = data.record;
           const isOrder = data.type === 'order';
+          const payStatus = r.payment_status || r.payment?.status || 'unpaid';
+          const isPaid = payStatus === 'paid';
           return (
             <div>
               <div style={{ textAlign: 'center', marginBottom: 24 }}>
@@ -62,10 +64,33 @@ const Verify = () => {
                 <p className="text-muted text-sm">{r.order_no || r.reservation_no}</p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
                 {isOrder ? <Utensils size={16} color="var(--primary)" /> : <BedDouble size={16} color="var(--primary)" />}
                 <span style={{ fontSize: '1.1rem', fontWeight: 700, textTransform: 'capitalize' }}>{statusLabel[r.status] || r.status}</span>
               </div>
+
+              {isOrder && (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px',
+                  borderRadius: 10, marginBottom: 20,
+                  background: isPaid ? 'rgba(34,197,94,0.10)' : 'rgba(251,191,36,0.10)',
+                  border: `1px solid ${isPaid ? 'rgba(34,197,94,0.35)' : 'rgba(251,191,36,0.35)'}`,
+                }}>
+                  {isPaid
+                    ? <CheckCircle2 size={22} color="var(--success)" />
+                    : <XCircle size={22} color="var(--warning)" />}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.85rem', letterSpacing: '0.04em', color: isPaid ? 'var(--success)' : 'var(--warning)' }}>
+                      {isPaid ? 'PAYMENT VERIFIED — PAID' : 'PAYMENT PENDING'}
+                    </div>
+                    <div className="text-muted text-xs" style={{ marginTop: 2 }}>
+                      {isPaid
+                        ? `${r.payment?.reference || 'Payment recorded'}${r.payment?.paid_at ? ` · ${r.payment.paid_at}` : ''}`
+                        : 'This order has not been marked as paid yet. Ask staff to verify payment.'}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: 24 }}>
                 <div className="glass-panel" style={{ padding: '14px' }}>
@@ -76,7 +101,11 @@ const Verify = () => {
                 <div className="glass-panel" style={{ padding: '14px' }}>
                   <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: 4 }}>Total</div>
                   <div style={{ fontWeight: 700 }}>{Number(r.total || 0).toLocaleString()} {(r.currency || 'ETB')}</div>
-                  {r.payment && <div className="text-xs" style={{ textTransform: 'capitalize', color: r.payment.status === 'paid' ? 'var(--success)' : 'var(--warning)' }}>Payment: {r.payment.status}</div>}
+                  {isOrder && (
+                    <div className="text-xs" style={{ textTransform: 'capitalize', fontWeight: 700, color: isPaid ? 'var(--success)' : 'var(--warning)' }}>
+                      Payment: {payStatus}
+                    </div>
+                  )}
                 </div>
               </div>
 

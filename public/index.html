@@ -3,12 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/hospitality-management/public/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/hospitality-management/public/icons/icon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/hospitality-management/public/icons/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-    <script type="module" crossorigin src="/hospitality-management/public/assets/index-Cme3BkP9.js"></script>
-    <link rel="stylesheet" crossorigin href="/hospitality-management/public/assets/index-D9xgADuW.css">
-  </head>
+    <meta name="theme-color" content="#080C17" />
+    <meta name="description" content="Hotel, restaurant, and delivery management system" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Hospitality Hub" />
+    <link rel="apple-touch-icon" href="/hospitality-management/public/icons/icon-192.png" />
+    <title>Hospitality Hub</title>
+    <!-- Local fonts — loaded offline, no CDN required -->
+    <link rel="preload" href="/hospitality-management/public/fonts/Karla-400.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="preload" href="/hospitality-management/public/fonts/Karla-700.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="preload" href="/hospitality-management/public/fonts/PlayfairDisplaySC-400.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="preload" href="/hospitality-management/public/fonts/PlayfairDisplaySC-700.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="stylesheet" href="/hospitality-management/public/fonts/fonts.css" />
+    <script type="module" crossorigin src="/hospitality-management/public/assets/index-CQpXu0bJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/hospitality-management/public/assets/index-CEdEpOYG.css">
+  <link rel="manifest" href="/hospitality-management/public/manifest.webmanifest"></head>
   <body>
-    <div id="root"></div>
+    <div id="root"></div>
+    <script>
+      // Stale-shell guard. A cached SPA shell can point at a JS/CSS bundle that
+      // no longer exists after a deploy, which leaves a blank white page. If a
+      // built asset fails to load or React never mounts, drop the service
+      // worker + caches and reload once with a cache-busting query.
+      (function () {
+        var RELOAD_KEY = 'hh_cache_recovery_at';
+        var recovering = false;
+
+        function recentReload() {
+          try {
+            return Date.now() - Number(sessionStorage.getItem(RELOAD_KEY) || 0) < 15000;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function recover() {
+          if (recovering || recentReload()) return;
+          recovering = true;
+          try {
+            sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+          } catch (e) { /* ignore */ }
+
+          var jobs = [];
+          try {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              }));
+            }
+            if (window.caches && caches.keys) {
+              jobs.push(caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              }));
+            }
+          } catch (e) { /* ignore */ }
+
+          Promise.all(jobs).catch(function () {}).then(function () {
+            var url = new URL(location.href);
+            url.searchParams.set('_r', String(Date.now()));
+            location.replace(url.toString());
+          });
+        }
+
+        window.__hhRecover = recover;
+
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) recover();
+        }, true);
+
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            var root = document.getElementById('root');
+            if (root && root.childElementCount === 0) recover();
+          }, 8000);
+        });
+      })();
+    </script>
   </body>
 </html>

@@ -1,0 +1,126 @@
+/* ═══════════════════════════════════════════════════════════════
+   SERVICE CARD — Reusable card for services (Food, Rooms, Delivery)
+   ═══════════════════════════════════════════════════════════════ */
+
+.service-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.service-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+/* Image section */
+.service-card-image {
+  height: 200px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Image with zoom on hover */
+.service-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.service-card-img.hovered {
+  transform: scale(1.08);
+}
+
+/* Gradient overlay on image */
+.service-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(8, 12, 24, 0.6) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+/* Badge with icon and title */
+.service-card-badge {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(11, 15, 25, 0.75);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+.service-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #D4AF37;
+}
+
+.service-card-badge-text {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #D4AF37;
+}
+
+/* Card body — description and button */
+.service-card-body {
+  padding: 22px 22px 26px;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.service-card-desc {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  flex-grow: 1;
+  margin-bottom: 20px;
+}
+
+/* Full-width button */
+.btn-full {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .service-card-image {
+    height: 180px;
+  }
+
+  .service-card-body {
+    padding: 18px 18px 22px;
+  }
+
+  .service-card-badge-text {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .service-card-image {
+    height: 160px;
+  }
+
+  .service-card-body {
+    padding: 16px 16px 20px;
+  }
+
+  .service-card-desc {
+    font-size: 0.85rem;
+  }
+}

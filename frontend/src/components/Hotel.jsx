@@ -80,8 +80,17 @@ const Hotel = ({ user }) => {
     setSaving(false);
   };
 
-  const changeResStatus = async (id, status) => {
+const changeResStatus = async (id, status) => {
     await fetch(`${API_BASE}?action=reservation_status`, {
+      method:"POST", credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ id, status }),
+    });
+    load();
+  };
+
+  const setRoomStatus = async (id, status) => {
+    await fetch(`${API_BASE}?action=room_status`, {
       method:"POST", credentials:"same-origin",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({ id, status }),
@@ -168,9 +177,17 @@ const Hotel = ({ user }) => {
                     </div>
                     <span className={`badge ${config.className}`}>{config.icon} <span style={{ marginLeft:"4px" }}>{config.label}</span></span>
                   </div>
-                  <div className="flex-between" style={{ borderTop:"1px solid var(--surface-border)", paddingTop:"12px", marginTop:"4px" }}>
+<div className="flex-between" style={{ borderTop:"1px solid var(--surface-border)", paddingTop:"12px", marginTop:"4px", alignItems:"center" }}>
                     <div style={{ fontWeight:"600" }}>{Number(room.price).toFixed(0)}<span className="text-muted text-xs"> ETB/night</span></div>
-                    <button onClick={()=>{ setForm(f=>({...f, room_id:room.id, check_in:today, check_out:""})); setShowModal(true); setMsg(""); }} className="btn btn-ghost text-xs" style={{ padding:"4px 8px" }}>Reserve</button>
+                    <div style={{ display:"flex", gap:"8px", alignItems:"center" }}>
+                      <select className="input-field" value={room.status} onChange={e=>setRoomStatus(room.id,e.target.value)} title="Change room status" style={{ padding:"4px 6px", fontSize:"0.75rem", width:"auto", fontWeight:"500" }}>
+                        <option value="available">Available</option>
+                        <option value="occupied">Occupied</option>
+                        <option value="cleaning">Cleaning</option>
+                        <option value="maintenance">Maintenance</option>
+                      </select>
+                      <button disabled={room.status!=="available"} onClick={()=>{ setForm(f=>({...f, room_id:room.id, check_in:today, check_out:""})); setShowModal(true); setMsg(""); }} className="btn btn-ghost text-xs" style={{ padding:"4px 8px" }}>Reserve</button>
+                    </div>
                   </div>
                 </div>
               );
@@ -236,10 +253,19 @@ const Hotel = ({ user }) => {
                 </div>
                 <div>
                   <label className="form-label">Room</label>
-                  <select className="input-field" required value={form.room_id} onChange={e=>setForm({...form,room_id:e.target.value})}>
-                    <option value="">Select available room…</option>
-                    {rooms.filter(r=>r.status==="available").map(r=><option key={r.id} value={r.id}>{r.room_no} — {r.type_name} ({r.price} ETB/night)</option>)}
-                  </select>
+                  {form.room_id ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <div style={{ flexGrow: 1, padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--surface-border)", background: "var(--surface)", fontSize: "0.875rem" }}>
+                        {rooms.find(r=>String(r.id)===String(form.room_id))?.room_no || "Room"} — {rooms.find(r=>String(r.id)===String(form.room_id))?.type_name || ""} ({rooms.find(r=>String(r.id)===String(form.room_id))?.price || 0} ETB/night)
+                      </div>
+                      <button type="button" className="btn btn-secondary text-xs" style={{ padding: "8px 12px", whiteSpace: "nowrap" }} onClick={() => setForm(f=>({...f, room_id:""}))}>Change</button>
+                    </div>
+                  ) : (
+                    <select className="input-field" required value={form.room_id} onChange={e=>setForm({...form,room_id:e.target.value})}>
+                      <option value="">Select available room…</option>
+                      {rooms.filter(r=>r.status==="available").map(r=><option key={r.id} value={r.id}>{r.room_no} — {r.type_name} ({r.price} ETB/night)</option>)}
+                    </select>
+                  )}
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"16px" }}>
                   <div>

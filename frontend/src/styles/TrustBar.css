@@ -1,0 +1,82 @@
+/* ═══════════════════════════════════════════════════════════════
+   TRUST BAR — Social proof metrics display
+   ═══════════════════════════════════════════════════════════════ */
+
+.trust-bar {
+  padding: 40px 32px;
+  background: var(--surface);
+  border-top: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.trust-bar-container {
+  max-width: 860px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 24px;
+  text-align: center;
+}
+
+/* Individual metric */
+.trust-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Large metric value */
+.trust-metric-value {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 700;
+  color: #D4AF37;
+  line-height: 1;
+}
+
+/* Metric label */
+.trust-metric-label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .trust-bar {
+    padding: 32px 24px;
+  }
+
+  .trust-bar-container {
+    gap: 20px;
+  }
+
+  .trust-metric-value {
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+  }
+
+  .trust-metric-label {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .trust-bar {
+    padding: 24px 16px;
+  }
+
+  .trust-bar-container {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .trust-metric-value {
+    font-size: clamp(1.3rem, 3vw, 1.8rem);
+  }
+
+  .trust-metric-label {
+    font-size: 0.75rem;
+  }
+}

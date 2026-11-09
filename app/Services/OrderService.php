@@ -3,7 +3,7 @@ namespace App\Services;
 use App\Core\Database;
 
 class OrderService {
-    public static function create(Database $db, array $data): int {
+    public static function create(Database $db, array $data, bool $holdUntilPaid=false): int {
         $db->begin();
         try {
             $branch=(int)$data['branch_id'];
@@ -50,17 +50,22 @@ class OrderService {
             }
 
             $oid=$db->insert("INSERT INTO orders(order_no,branch_id,customer_id,table_id,order_type,status,subtotal,tax,discount,delivery_fee,total,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                [$orderNo,$branch,$customerId,$data['table_id']??null,$data['order_type']??'dine_in','new',$subtotal,$tax,$discount,$delivery,$total,$data['notes']??null]);
+                [$orderNo,$branch,$customerId,$data['table_id']??null,$data['order_type']??'dine_in',$holdUntilPaid?'pending_payment':'new',$subtotal,$tax,$discount,$delivery,$total,$data['notes']??null]);
             foreach($resolved as $x){
                 $db->execute("INSERT INTO order_items(order_id,menu_item_id,quantity,unit_price,total) VALUES(?,?,?,?,?)",
                     [$oid,$x['p']['id'],$x['qty'],$x['p']['price'],$x['line']]);
             }
-            $db->execute("INSERT INTO kitchen_orders(order_id,status) VALUES(?,?)",[$oid,'new']);
-            if(($data['order_type']??'dine_in')==='delivery'){
-                $db->execute(
-                    "INSERT INTO delivery_orders(order_id,address_id,zone_id,driver_id,status)
-                     VALUES(?,?,?,?,?)",
-                    [$oid,$addressId?:null,$data['zone_id']??null,null,'pending']);
+            if(!$holdUntilPaid){
+                // Fulfil immediately for cash orders. Online orders are held as
+                // 'pending_payment' until the backend verifies the payment with
+                // the provider (see fulfillPaidOrder in public/api.php).
+                $db->execute("INSERT INTO kitchen_orders(order_id,status) VALUES(?,?)",[$oid,'new']);
+                if(($data['order_type']??'dine_in')==='delivery'){
+                    $db->execute(
+                        "INSERT INTO delivery_orders(order_id,address_id,zone_id,driver_id,status)
+                         VALUES(?,?,?,?,?)",
+                        [$oid,$addressId?:null,$data['zone_id']??null,null,'pending']);
+                }
             }
             $db->execute(
                 "INSERT INTO audit_logs(user_id,action,entity_type,entity_id) VALUES(?,?,?,?)",

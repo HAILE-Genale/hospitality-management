@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Truck, MapPin, User, Phone, Clock, Navigation, Send, CheckCircle2, RefreshCw, AlertCircle } from 'lucide-react';
+import { QRCodeCanvas as QRCode } from 'qrcode.react';
 import { API_BASE } from '../api';
 
 const BRANCH = { lat: 9.03, lng: 38.74, label: 'Main Branch — Addis Ababa' };
@@ -23,9 +24,11 @@ const STATUS_COLOR = {
 const Delivery = ({ user }) => {
   const [orders, setOrders]   = useState([]);
   const [drivers, setDrivers] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const selected = orders.find((o) => o.delivery_id === selectedId) || null;
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
+  const [qrToken, setQrToken] = useState(null); // QR token for selected delivery
 
   const isManager = user?.role === 'admin' || user?.role === 'manager';
 
@@ -45,7 +48,11 @@ const Delivery = ({ user }) => {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const interval = setInterval(load, 10000);
+    return () => clearInterval(interval);
+  }, [load]);
 
   const post = (action, body) =>
     fetch(`${API_BASE}?action=${action}`, {
@@ -59,14 +66,36 @@ const Delivery = ({ user }) => {
       .catch((e) => setError(e.message));
 
   const assign  = (deliveryId, driverId) => post('delivery_assign', { delivery_id: deliveryId, driver_id: Number(driverId) });
+  const autoAssign = (deliveryId) => post('delivery_autoassign', { delivery_id: deliveryId });
   const advance = (deliveryId, status)   => post('delivery_status', { delivery_id: deliveryId, status });
+  const fetchQrToken = async (deliveryId) => {
+    try {
+      const res = await fetch(`${API_BASE}?action=delivery_qr&delivery_id=${deliveryId}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+      }).then(r => r.json());
+      if (res.token) { setQrToken(res.token); setError(''); }
+      else throw new Error(res.error || 'QR unavailable');
+    } catch (e) {
+      setQrToken(null);
+      setError(e.message);
+    }
+  };
+
+  const suggestedDriver = drivers
+    .filter((d) => d.status === 'available')
+    .sort((a, b) => (a.workload ?? 0) - (b.workload ?? 0))[0];
 
   const activeCount = orders.filter((o) => !['delivered', 'failed'].includes(o.delivery_status)).length;
   const doneCount   = orders.filter((o) => o.delivery_status === 'delivered').length;
   const availDrivers = drivers.filter((d) => d.status === 'available').length;
 
   const mapFocus  = selected?.latitude ? { lat: Number(selected.latitude), lng: Number(selected.longitude) } : BRANCH;
-  const embedUrl  = `https://maps.google.com/maps?q=${mapFocus.lat},${mapFocus.lng}&z=13&output=embed`;
+  const embedUrl  = `https://maps.google.com/maps?q=${mapFocus.lat},${mapFocus.lng}&z=16&output=embed`;
+
+  // Driver live location links (Google Maps share links) cannot be iframed without breaking
+  // the live tracking functionality. We force them to open in a new tab instead.
+  const driverMapEmbed = null;
 
   const statsData = [
     { label: 'Active', value: activeCount, color: '#FBBF24', bg: 'rgba(251,191,36,0.1)' },
@@ -170,7 +199,7 @@ const Delivery = ({ user }) => {
               return (
                 <div
                   key={o.delivery_id}
-                  onClick={() => setSelected(o)}
+                  onClick={() => setSelectedId(o.delivery_id)}
                   style={{
                     flexShrink: 0,
                     padding: 12, borderRadius: 10, cursor: 'pointer',
@@ -230,7 +259,7 @@ const Delivery = ({ user }) => {
 
           {/* Map */}
           <div style={{
-            flexGrow: 1,
+            flexGrow: 1, flexShrink: 0, minHeight: 400,
             background: 'var(--surface)', border: '1px solid var(--surface-border)',
             borderRadius: 12, overflow: 'hidden',
             display: 'flex', flexDirection: 'column',
@@ -243,16 +272,17 @@ const Delivery = ({ user }) => {
             }}>
               <Navigation size={15} color="var(--gold)" />
               <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Live Map</span>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginLeft: 'auto' }}>
-                {selected ? (selected.customer_name || selected.order_no) : BRANCH.label}
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginLeft: 'auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {driverMapEmbed
+                  ? `${selected.driver_name || 'Driver'}'s live location`
+                  : (selected ? (selected.customer_name || selected.order_no) : BRANCH.label)}
               </span>
             </div>
-            <iframe
+              <iframe
               title="Live delivery map"
-              src={embedUrl}
+              src={driverMapEmbed || embedUrl}
               style={{
-                flexGrow: 1, border: 0, minHeight: 280, width: '100%',
-                filter: 'invert(90%) hue-rotate(180deg)',
+                flexGrow: 1, border: 0, width: '100%',
               }}
               loading="lazy"
               allowFullScreen
@@ -283,29 +313,43 @@ const Delivery = ({ user }) => {
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     <Clock size={12} />
-                    {selected.order_time ? new Date(selected.order_time).toLocaleString() : '—'}
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-                  {/* Assign driver */}
-                  {isManager && ['pending', 'assigned'].includes(selected.delivery_status) && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 200 }}>
+                  {/* Assign / reassign driver */}
+                  {isManager && ['pending', 'assigned', 'picked_up', 'out_for_delivery'].includes(selected.delivery_status) && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 220 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        <Send size={12} /> Assign driver
+                        <Send size={12} /> {selected.driver_id ? 'Reassign driver' : 'Assign driver'}
+                        {suggestedDriver && (
+                          <span className="badge" style={{ background: '#34D39920', color: '#34D399', border: '1px solid #34D39940', fontSize: '0.68rem' }}>
+                            Next: {suggestedDriver.name} ({suggestedDriver.workload ?? 0})
+                          </span>
+                        )}
                       </div>
-                      <select
-                        className="input-field"
-                        onChange={(e) => { if (e.target.value) assign(selected.delivery_id, e.target.value); }}
-                        value={selected.driver_id || ''}
-                        disabled={!drivers.length}
-                        style={{ height: 38 }}
-                      >
-                        <option value="">— Select driver —</option>
-                        {drivers.map((d) => (
-                          <option key={d.id} value={d.id}>{d.name} ({d.status})</option>
-                        ))}
-                      </select>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <select
+                          className="input-field"
+                          onChange={(e) => { if (e.target.value) assign(selected.delivery_id, e.target.value); }}
+                          value={selected.driver_id ? String(selected.driver_id) : ''}
+                          disabled={drivers.length === 0}
+                          style={{ height: 38, flex: 1 }}
+                        >
+                          <option value="">{drivers.length === 0 ? '— No drivers available —' : (selected.driver_id ? '— Reassign to… —' : '— Select driver —')}</option>
+                          {drivers.map((d) => (
+                            <option key={d.id} value={String(d.id)}>{d.name} ({d.status}{d.status === 'available' ? ` · ${d.workload ?? 0} active` : ''})</option>
+                          ))}
+                        </select>
+                        <button
+                          className="btn btn-secondary"
+                          style={{ height: 38, fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                          onClick={() => autoAssign(selected.delivery_id)}
+                          title="Assign to the driver with the lowest workload"
+                        >
+                          Auto
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -329,8 +373,44 @@ const Delivery = ({ user }) => {
                         Failed
                       </button>
                     )}
+                    {/* QR Code generation button */}
+                    {selected && (
+                      <button className="btn btn-secondary" style={{ height: 38, fontSize: '0.8rem' }}
+                        onClick={() => fetchQrToken(selected.delivery_id)}>
+                        Show QR
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {selected.driver_id && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: '0.85rem', color: 'var(--text-secondary)', background: 'var(--surface-2)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '12px 16px', flexWrap: 'wrap' }}>
+                    <MapPin size={18} color="var(--gold)" />
+                    <span style={{ flex: 1, minWidth: 180 }}>
+                      {selected.driver_map_url
+                        ? `${selected.driver_name || 'Driver'} is sharing their live location.`
+                        : `${selected.driver_name || 'Driver'} hasn't shared a live location yet.`}
+                    </span>
+                    {selected.driver_map_url && (
+                      <a className="btn btn-gold" href={selected.driver_map_url} target="_blank" rel="noopener noreferrer" style={{ height: 38, fontSize: '0.85rem', padding: '0 16px', fontWeight: 600 }}>
+                        <Navigation size={15} /> Track Driver Live
+                      </a>
+                    )}
+                  </div>
+                )}
+                {/* QR Code display */}
+                {qrToken && (
+                  <div style={{ marginTop: 16, padding: 12, background: 'var(--surface-2)', borderRadius: 8, textAlign: 'center' }}>
+                    <h4 style={{ marginBottom: 8, color: 'var(--text-primary)' }}>Delivery QR Code</h4>
+                    <QRCode value={qrToken} size={180} level="H" includeMargin={true} />
+                    <p style={{ marginTop: 8, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      Scan this QR to verify delivery.
+                    </p>
+                    <button className="btn btn-outline" style={{ marginTop: 8, fontSize: '0.75rem' }} onClick={() => setQrToken(null)}>
+                      Close
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,0 +1,103 @@
+/* ═══════════════════════════════════════════════════════════════
+   SERVICES SECTION — Grid of three main service offerings
+   ═══════════════════════════════════════════════════════════════ */
+
+.services-section {
+  padding: 80px 32px;
+  background: var(--surface);
+}
+
+.services-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+/* Section header */
+.services-header {
+  text-align: center;
+  margin-bottom: 52px;
+}
+
+/* Badge */
+.services-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold-muted);
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 14px;
+  font-size: 0.72rem;
+  color: #D4AF37;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Title */
+.services-title {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--text-primary);
+}
+
+/* Subtitle */
+.services-subtitle {
+  color: var(--text-secondary);
+  max-width: 500px;
+  margin: 0 auto;
+  line-height: 1.75;
+  font-size: 0.95rem;
+}
+
+/* Services grid */
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .services-section {
+    padding: 60px 24px;
+  }
+
+  .services-header {
+    margin-bottom: 40px;
+  }
+
+  .services-grid {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .services-section {
+    padding: 40px 16px;
+  }
+
+  .services-header {
+    margin-bottom: 30px;
+  }
+
+  .services-badge {
+    font-size: 0.65rem;
+    padding: 4px 10px;
+  }
+
+  .services-title {
+    font-size: clamp(1.4rem, 3vw, 2rem);
+  }
+
+  .services-subtitle {
+    font-size: 0.9rem;
+  }
+
+  .services-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

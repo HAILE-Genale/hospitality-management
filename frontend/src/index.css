@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Karla:wght@300;400;500;600;700&family=Playfair+Display+SC:wght@400;700&display=swap');
+/* Fonts loaded locally for offline use — see /fonts/fonts.css */
+@import url('/fonts/fonts.css');
+
 
 /* ═══════════════════════════════════════════════════════════════
    HOSPITALITY HUB — Premium Dark + Gold Design System
@@ -426,6 +428,248 @@ tr:hover td { background: var(--surface-hover); }
    ═══════════════════════════════ */
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@media (max-width: 768px) {
+  .card,
+  .glass-card,
+  .card-gold,
+  .feature-card,
+  .stat-card {
+    padding: 14px !important;
+  }
+}
+
+/* Responsive layout fixes */
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+}
+
+.app-shell,
+.app-main,
+.app-content,
+.dashboard-grid,
+.card,
+.glass-card,
+.glass-panel,
+.table-container {
+  min-width: 0;
+}
+
+table {
+  min-width: 680px;
+}
+
+@media (max-width: 768px) {
+  body {
+    font-size: 13px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+    min-height: auto !important;
+    padding: 12px !important;
+    overflow: visible !important;
+  }
+
+  .dashboard-grid > * {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+  }
+
+  .card,
+  .glass-card,
+  .card-gold,
+  .feature-card,
+  .stat-card {
+    padding: 14px;
+  }
+
+  .table-container {
+    border-radius: var(--radius-sm);
+  }
+
+  th,
+  td {
+    padding: 10px 12px;
+  }
+
+  .app-shell {
+    flex-direction: column !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  .app-sidebar {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 42dvh !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--surface-border) !important;
+  }
+
+  .app-sidebar nav {
+    display: flex !important;
+    gap: 6px !important;
+    padding: 8px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+
+  .app-sidebar nav > a {
+    flex: 0 0 auto !important;
+    margin-bottom: 0 !important;
+  }
+
+  .app-sidebar nav > div {
+    display: none !important;
+  }
+
+  .app-sidebar > div:last-child {
+    display: none !important;
+  }
+
+  .app-topbar {
+    padding: 0 12px !important;
+  }
+
+  .app-user-chip > div:first-child {
+    display: none !important;
+  }
+
+  .scan-verify-label {
+    display: none !important;
+  }
+
+  .app-content {
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .public-content {
+    padding: 20px 14px 64px !important;
+  }
+
+  .public-client-bar {
+    align-items: flex-start !important;
+    flex-direction: column !important;
+    padding: 10px 12px !important;
+  }
+
+  .public-client-actions {
+    width: 100%;
+  }
+
+  .public-client-actions .btn {
+    flex: 1 1 0;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  .public-hero-actions,
+  .public-success-actions,
+  .public-track-form {
+    flex-direction: column !important;
+    width: 100%;
+  }
+
+  .public-hero-actions .btn,
+  .public-success-actions .btn,
+  .public-track-form .btn {
+    width: 100%;
+  }
+
+  .public-track-form input {
+    width: 100%;
+    flex: none !important;
+  }
+
+  .public-service-grid,
+  .public-card-grid,
+  .public-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .public-menu-header {
+    align-items: stretch !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+  }
+
+  .public-menu-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .public-menu-actions > a,
+  .public-menu-actions > button {
+    width: 100%;
+  }
+
+  .public-menu-actions .btn,
+  .public-menu-actions button {
+    justify-content: center;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    white-space: normal;
+  }
+
+  .public-item-actions {
+    align-items: stretch !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .public-item-actions > button {
+    justify-content: center !important;
+    width: 100% !important;
+  }
+
+  .public-cart-panel {
+    max-width: none !important;
+  }
+
+  .public-booking-card {
+    padding: 20px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .btn {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+    white-space: normal;
+  }
+
+  .public-menu-actions {
+    grid-template-columns: 1fr !important;
+  }
 }
 @keyframes pulse {
   0%, 100% { opacity: 1; }

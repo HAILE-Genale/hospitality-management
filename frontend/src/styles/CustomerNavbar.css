@@ -1,0 +1,127 @@
+/* ═══════════════════════════════════════════════════════════════
+   CUSTOMER NAVBAR — Fixed navigation with scroll effect
+   ═══════════════════════════════════════════════════════════════ */
+
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: 0 28px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: all 0.3s ease;
+}
+
+/* Navbar when scrolled */
+.navbar.scrolled {
+  background: rgba(8, 12, 23, 0.94);
+  backdrop-filter: blur(18px);
+  border-bottom-color: var(--surface-border);
+}
+
+/* Logo container */
+.navbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Logo icon */
+.navbar-logo-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #D4AF37, #C09B20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 12px rgba(212, 175, 55, 0.4);
+}
+
+/* Logo text */
+.navbar-logo-text {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  transition: color 0.3s ease;
+}
+
+.navbar.scrolled .navbar-logo-text {
+  color: var(--text-primary);
+}
+
+/* Logo accent (Hub) */
+.navbar-logo-accent {
+  color: #D4AF37;
+}
+
+/* Action buttons container */
+.navbar-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* CTA button styling */
+.navbar-actions .btn {
+  padding: 7px 18px;
+  font-size: 0.85rem;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .navbar {
+    padding: 0 16px;
+  }
+
+  .navbar-logo-text {
+    font-size: 0.95rem;
+  }
+
+  .navbar-actions .btn {
+    padding: 6px 14px;
+    font-size: 0.8rem;
+  }
+
+  .navbar-logo-icon {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    padding: 0 12px;
+    height: 56px;
+  }
+
+  .navbar-logo {
+    gap: 8px;
+  }
+
+  .navbar-logo-text {
+    font-size: 0.9rem;
+  }
+
+  .navbar-actions .btn {
+    padding: 5px 12px;
+    font-size: 0.75rem;
+  }
+
+  .navbar-logo-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .navbar-logo-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+}

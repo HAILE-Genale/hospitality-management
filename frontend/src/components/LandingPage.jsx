@@ -275,7 +275,7 @@ const LandingPage = () => {
           </button>
           <button
             className="btn btn-ghost"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/staff/login')}
             style={{ padding: '14px 32px', fontSize: '1rem', borderRadius: 8 }}
           >
             Staff Sign In
@@ -377,7 +377,7 @@ const LandingPage = () => {
           </p>
           <button
             className="btn btn-gold"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/staff/login')}
             style={{ padding: '16px 40px', fontSize: '1.05rem', borderRadius: 10, boxShadow: '0 8px 32px rgba(212,175,55,0.35)' }}
           >
             Open Dashboard <ArrowRight size={18} />

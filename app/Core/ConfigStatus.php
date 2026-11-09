@@ -1,0 +1,161 @@
+<?php
+/**
+ * Environment diagnostics.
+ *
+ * Answers one question for whoever receives the project: "is this
+ * installation correctly wired for the environment it is running in?"
+ *
+ * Used by three entry points so there is a single definition of "correct":
+ *   - `php scripts/setup_check.php`   (terminal, for the person deploying)
+ *   - `GET /api.php?action=payment_health`  (admin UI)
+ *   - `Config::health()` from PHP
+ */
+
+namespace App\Core;
+
+final class ConfigStatus
+{
+    /**
+     * @return array{
+     *   ok: bool,
+     *   environment: string,
+     *   summary: string,
+     *   checks: array<int,array{key:string,label:string,status:string,detail:string,fix:?string}>
+     * }
+     */
+    public static function report(?Database $db = null): array
+    {
+        $checks = [];
+
+        $root = Config::rootDir();
+        $envFile = $root !== '' ? $root . DIRECTORY_SEPARATOR . '.env' : '';
+
+        $checks[] = self::check(
+            'env_file',
+            '.env file',
+            is_file($envFile) ? 'ok' : 'error',
+            is_file($envFile) ? 'Found' : 'No .env found in the project root',
+            'Copy .env.example to .env and fill in your values'
+        );
+
+        $checks[] = self::check(
+            'app_url',
+            'APP_URL',
+            Config::get('app.url') !== '' ? 'ok' : 'warn',
+            Config::get('app.url') !== '' ? (string) Config::get('app.url') : 'Not set (falls back to the current request)',
+            'Set APP_URL to the public address of this site, e.g. https://bookings.hotel.com'
+        );
+
+        $https = str_starts_with((string) Config::get('app.url'), 'https://')
+            || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $checks[] = self::check(
+            'https',
+            'HTTPS',
+            $https ? 'ok' : 'warn',
+            $https ? 'Enabled' : 'Not enabled — payment providers require HTTPS in live mode',
+            'Serve the site over HTTPS and set APP_URL to the https:// address'
+        );
+
+        // ---- Database -----------------------------------------------------
+        if ($db instanceof Database) {
+            try {
+                $name = $db->one('SELECT DATABASE() n')['n'] ?? '';
+                $checks[] = self::check('database', 'Database', 'ok', 'Connected to "' . $name . '"');
+            } catch (\Throwable $e) {
+                $checks[] = self::check('database', 'Database', 'error', $e->getMessage(), 'Check DB_HOST / DB_NAME / DB_USER / DB_PASS');
+            }
+        } else {
+            $checks[] = self::check('database', 'Database', 'warn', 'Not verified (no connection supplied)');
+        }
+
+        // ---- Payments master switch ---------------------------------------
+        $checks[] = self::check(
+            'payments_enabled',
+            'Payments',
+            Config::get('payments.enabled') ? 'ok' : 'warn',
+            Config::get('payments.enabled')
+                ? 'Online payments are enabled'
+                : 'Online payments are switched off (PAYMENTS_ENABLED=false)',
+            'Set PAYMENTS_ENABLED=true to accept online payments'
+        );
+
+        // ---- Chapa --------------------------------------------------------
+        $secret = (string) Config::get('chapa.secret_key', '');
+        $public = (string) Config::get('chapa.public_key', '');
+        $mode   = (string) Config::get('chapa.mode', 'live');
+        $env    = (string) Config::get('app.env', 'local');
+
+        $checks[] = self::check(
+            'chapa_enabled',
+            'Chapa gateway',
+            $secret !== '' ? 'ok' : 'error',
+            $secret !== '' ? 'Enabled' : 'CHAPA_SECRET is empty — online payments will be rejected',
+            'Copy the secret key from dashboard.chapa.co → Settings → API Keys into CHAPA_SECRET'
+        );
+
+        $checks[] = self::check(
+            'chapa_mode',
+            'Chapa mode',
+            $mode === 'test' ? 'warn' : 'ok',
+            $mode === 'test'
+                ? 'TEST mode — no real money moves (sandbox keys detected)'
+                : 'LIVE mode — real charges',
+            $mode === 'test'
+                ? 'For go-live, replace the sandbox keys with the live keys from your Chapa dashboard'
+                : null
+        );
+
+        if ($env === 'production' && $mode === 'test') {
+            $checks[] = self::check(
+                'chapa_prod_test_keys',
+                'Production safety',
+                'error',
+                'APP_ENV=production but Chapa is still using TEST keys',
+                'Swap in the live CHAPA_SECRET / CHAPA_PUBLIC_KEY before taking real bookings'
+            );
+        }
+
+        $checks[] = self::check(
+            'chapa_public_key',
+            'Chapa public key',
+            $public !== '' ? 'ok' : 'warn',
+            $public !== '' ? 'Set' : 'CHAPA_PUBLIC_KEY is empty (only needed for Chapa.js / mobile wallets)',
+            'Copy the public key from the same Chapa dashboard page'
+        );
+
+        $base = (string) Config::get('chapa.api_base', '');
+        $checks[] = self::check(
+            'chapa_api',
+            'Chapa API',
+            'ok',
+            strtoupper((string) Config::get('chapa.api_version', 'v1')) . ' — ' . $base
+        );
+
+        // ---- Result -------------------------------------------------------
+        $hasError = false;
+        foreach ($checks as $c) {
+            if ($c['status'] === 'error') { $hasError = true; break; }
+        }
+        $hasWarn = false;
+        foreach ($checks as $c) {
+            if ($c['status'] === 'warn') { $hasWarn = true; break; }
+        }
+
+        return [
+            'ok'          => !$hasError,
+            'environment' => $env,
+            'summary'     => $hasError
+                ? 'Not ready — fix the errors below'
+                : ($hasWarn ? 'Ready, with warnings' : 'Ready'),
+            'checks'      => $checks,
+        ];
+    }
+
+    /**
+     * @return array{key:string,label:string,status:string,detail:string,fix:?string}
+     */
+    private static function check(string $key, string $label, string $status, string $detail, ?string $fix = null): array
+    {
+        return compact('key', 'label', 'status', 'detail', 'fix');
+    }
+}

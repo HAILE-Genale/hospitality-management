@@ -1,0 +1,106 @@
+/* ═══════════════════════════════════════════════════════════════
+   CUSTOMER FOOTER — Simple, minimal footer
+   ═══════════════════════════════════════════════════════════════ */
+
+.customer-footer {
+  border-top: 1px solid var(--surface-border);
+  background: var(--surface);
+  padding: 28px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* Brand section */
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Logo icon */
+.footer-logo-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #D4AF37, #C09B20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Brand text */
+.footer-brand-text {
+  font-family: 'Playfair Display SC', Georgia, serif;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* Footer info section */
+.footer-info {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Location info */
+.footer-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer-location svg {
+  flex-shrink: 0;
+}
+
+/* Copyright */
+.footer-copyright {
+  white-space: nowrap;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .customer-footer {
+    padding: 24px 24px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .footer-info {
+    width: 100%;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .footer-location {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .customer-footer {
+    padding: 20px 16px;
+    gap: 12px;
+  }
+
+  .footer-brand-text {
+    font-size: 0.85rem;
+  }
+
+  .footer-info {
+    font-size: 0.75rem;
+  }
+
+  .footer-logo-icon {
+    width: 26px;
+    height: 26px;
+  }
+}

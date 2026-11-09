@@ -4,6 +4,9 @@ Options -Indexes
 # URLs (e.g. /hospitality-management/delivery) into the /public/ base so the
 # React Router basename stays consistent and no routes fall through as 404s.
 RewriteEngine On
+# Leave the service-worker recovery page outside the public/ redirect so it can
+# run outside the PWA service-worker scope and unregister a stuck worker.
+RewriteCond %{REQUEST_URI} !^/hospitality-management/reset-sw\.php$
 RewriteCond %{REQUEST_URI} !^/hospitality-management/public(/|$)
 RewriteRule ^(.*)$ /hospitality-management/public/$1 [R,L]
 

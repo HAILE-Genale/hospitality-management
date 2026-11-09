@@ -1,12 +1,16 @@
-import { Store, Wallet, Shield, CreditCard, QrCode, Copy, Check, Printer } from 'lucide-react';
+import { Store, Wallet, Shield, CreditCard, QrCode, Copy, Check, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { clearPaymentConfigCache } from '../utils/usePaymentConfig';
 
 const Settings = () => {
   const [branches, setBranches] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [menuUrl, setMenuUrl] = useState(`${window.location.origin}${import.meta.env.BASE_URL}menu`);
+  const [payConfig, setPayConfig] = useState(null);
+  const [health, setHealth] = useState(null);
+  const [healthOpen, setHealthOpen] = useState(false);
 
-  const menuUrl = `${window.location.origin}${import.meta.env.BASE_URL}menu`;
   const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&data=${encodeURIComponent(menuUrl)}`;
 
   const copyLink = async () => {
@@ -32,7 +36,24 @@ const Settings = () => {
 
   useEffect(() => {
     api.get('branches').then((rows) => setBranches(rows)).catch(() => {});
+    api.get('app_info')
+      .then((info) => {
+        const host = window.location.hostname;
+        const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+        const origin = isLocal ? `http://${info?.lan_ip || host}` : window.location.origin;
+        setMenuUrl(`${origin}${import.meta.env.BASE_URL}menu`);
+      })
+      .catch(() => {});
+    // Real gateway state, straight from the server — no guessing in the UI.
+    clearPaymentConfigCache();
+    api.get('payment_config').then(setPayConfig).catch(() => {});
   }, []);
+
+  const loadHealth = () => {
+    setHealthOpen(true);
+    if (health) return;
+    api.get('payment_health').then(setHealth).catch(() => setHealth({ ok: false, summary: 'Could not read the environment report', checks: [] }));
+  };
 
   return (
     <div className="animate-fade-in delay-100">
@@ -49,6 +70,9 @@ const Settings = () => {
           </div>
           <p className="text-muted text-sm" style={{ marginTop: 0 }}>
             Print this QR code and place it on tables so customers can scan and see the full menu (available &amp; unavailable items) with prices.
+          </p>
+          <p className="text-muted text-sm" style={{ marginTop: 0, color: 'var(--warning)' }}>
+            Keep your phone on the same Wi-Fi / hotspot as this computer, then scan — it opens the live menu with food &amp; prices.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', margin: '20px 0' }}>
             <img src={qrSrc} alt="Menu QR code" style={{ background: '#fff', padding: '8px', borderRadius: '10px', maxWidth: '220px', width: '100%' }} />
@@ -87,20 +111,76 @@ const Settings = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
             <Wallet size={20} color="var(--secondary)" />
             <h3 style={{ fontSize: '1.125rem', fontWeight: '600', margin: 0 }}>Payment Gateways</h3>
+            <button
+              onClick={loadHealth}
+              style={{
+                marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '6px',
+                background: 'transparent', border: '1px solid var(--surface-border)', color: 'var(--secondary)',
+                borderRadius: '8px', padding: '5px 10px', fontSize: '0.78rem', cursor: 'pointer',
+              }}
+            >
+              <Shield size={13} /> Check environment
+            </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {[
-              { name: 'Cash', status: 'Active', icon: <CreditCard size={16} /> },
-              { name: 'Chapa', status: 'Needs credentials (CHAPA_SECRET)', icon: <CreditCard size={16} /> },
-              { name: 'Telebirr', status: 'Needs credentials (TELEBIRR keys)', icon: <CreditCard size={16} /> },
-            ].map((g) => (
-              <div key={g.name} style={{ background: 'rgba(0,0,0,0.2)', padding: '12px 14px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ color: 'var(--secondary)' }}>{g.icon}</span>
-                <span style={{ fontWeight: '600' }}>{g.name}</span>
-                <span style={{ marginLeft: 'auto', fontSize: '0.8rem', color: g.status === 'Active' ? 'var(--success)' : 'var(--warning)' }}>{g.status}</span>
+
+          {/* Status is read from the server, so it reflects what is actually in
+              .env right now — no guessing, no rebuild needed after a key change. */}
+          {(() => {
+            const rows = payConfig?.gateways?.length
+              ? payConfig.gateways.map((g) => ({
+                  name: g.code === 'chapa' ? 'Chapa' : 'Cash',
+                  online: !!g.online,
+                  ready: !!g.ready,
+                  mode: g.code === 'chapa' ? payConfig?.chapa?.mode : null,
+                }))
+              : [{ name: 'Cash', online: false, ready: true, mode: null }];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {rows.map((g) => (
+                  <div key={g.name} style={{ background: 'rgba(0,0,0,0.2)', padding: '12px 14px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ color: 'var(--secondary)' }}><CreditCard size={16} /></span>
+                    <span style={{ fontWeight: '600' }}>{g.name}</span>
+                    {g.mode === 'test' && (
+                      <span style={{ fontSize: '0.68rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--warning)', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)', padding: '2px 7px', borderRadius: '100px' }}>
+                        Sandbox
+                      </span>
+                    )}
+                    <span style={{ marginLeft: 'auto', fontSize: '0.8rem', color: g.ready ? 'var(--success)' : g.online ? 'var(--warning)' : 'var(--text-muted)' }}>
+                      {g.ready ? (g.online ? `Active${g.mode ? ` · ${g.mode} mode` : ''}` : 'Active') : g.online ? 'Not configured — see Check environment' : 'Unavailable'}
+                    </span>
+                  </div>
+                ))}
+                {payConfig && !payConfig.online_ready && (
+                  <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Customers can only pay in cash until Chapa keys are added to <code>.env</code>.
+                  </p>
+                )}
               </div>
-            ))}
-          </div>
+            );
+          })()}
+
+          {healthOpen && health && (
+            <div style={{ marginTop: '14px', background: 'rgba(0,0,0,0.25)', border: '1px solid var(--surface-border)', borderRadius: '10px', padding: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600', marginBottom: '10px' }}>
+                {health.ok ? <CheckCircle2 size={16} color="var(--success)" /> : <AlertTriangle size={16} color="var(--warning)" />}
+                {health.summary || 'Environment report'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '0.82rem' }}>
+                {(health.checks || []).map((c) => (
+                  <div key={c.key} style={{ display: 'flex', gap: '9px', alignItems: 'flex-start' }}>
+                    {c.status === 'ok'
+                      ? <CheckCircle2 size={14} color="var(--success)" style={{ marginTop: 2, flexShrink: 0 }} />
+                      : <AlertTriangle size={14} color={c.status === 'error' ? 'var(--danger)' : 'var(--warning)'} style={{ marginTop: 2, flexShrink: 0 }} />}
+                    <span>
+                      <strong>{c.label}</strong> — {c.detail}
+                      {c.fix && <span style={{ display: 'block', color: 'var(--text-muted)' }}>{c.fix}</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="glass-card" style={{ padding: '24px' }}>

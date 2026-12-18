@@ -30,6 +30,8 @@ final class ConfigStatus
         $root = Config::rootDir();
         $envFile = $root !== '' ? $root . DIRECTORY_SEPARATOR . '.env' : '';
 
+        $checks[] = self::phpVersionCheck();
+
         $checks[] = self::check(
             'env_file',
             '.env file',
@@ -149,6 +151,46 @@ final class ConfigStatus
                 : ($hasWarn ? 'Ready, with warnings' : 'Ready'),
             'checks'      => $checks,
         ];
+    }
+
+    private static function phpVersionCheck(): array
+    {
+        $version = PHP_VERSION;
+        $minSafe = [
+            '8.2' => '8.2.37',
+            '8.3' => '8.3.38',
+            '8.4' => '8.4.29',
+            '8.5' => '8.5.14',
+            '8.6' => '8.6.1',
+        ];
+        $branch = implode('.', array_slice(explode('.', $version), 0, 2));
+
+        if (version_compare($version, '8.2.0', '<')) {
+            return self::check(
+                'php_version',
+                'PHP version',
+                'error',
+                $version . ' (end of life / missing Dec 2026 security fixes)',
+                'Upgrade to a supported, patched PHP release (8.2.37+, 8.3.38+, 8.4.29+, 8.5.14+, or 8.6.1+)'
+            );
+        }
+
+        $required = $minSafe[$branch] ?? null;
+        if ($required === null) {
+            return self::check('php_version', 'PHP version', 'ok', $version . ' (branch not in advisory table; verify against php.net)');
+        }
+
+        if (version_compare($version, $required, '<')) {
+            return self::check(
+                'php_version',
+                'PHP version',
+                'error',
+                $version . ' is vulnerable (needs >= ' . $required . ')',
+                'Upgrade PHP to ' . $required . '+ immediately (Dec 2026 critical RCE/security fixes)'
+            );
+        }
+
+        return self::check('php_version', 'PHP version', 'ok', $version . ' (patched for Dec 2026 advisories)');
     }
 
     /**

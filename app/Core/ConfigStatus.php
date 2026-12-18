@@ -86,28 +86,58 @@ final class ConfigStatus
         $public = (string) Config::get('chapa.public_key', '');
         $mode   = (string) Config::get('chapa.mode', 'live');
         $env    = (string) Config::get('app.env', 'local');
+        $paymentsEnabled = (bool) Config::get('payments.enabled', true);
+        $chapaEnabled = (bool) Config::get('chapa.enabled', false);
+        $secretConfigured = $secret !== '';
 
-        $checks[] = self::check(
-            'chapa_enabled',
-            'Chapa gateway',
-            $secret !== '' ? 'ok' : 'error',
-            $secret !== '' ? 'Enabled' : 'CHAPA_SECRET is empty — online payments will be rejected',
-            'Copy the secret key from dashboard.chapa.co → Settings → API Keys into CHAPA_SECRET'
-        );
+        if ($secretConfigured && $chapaEnabled) {
+            $checks[] = self::check('chapa_enabled', 'Chapa gateway', 'ok', 'Enabled');
+        } elseif ($secretConfigured) {
+            $checks[] = self::check(
+                'chapa_enabled',
+                'Chapa gateway',
+                'warn',
+                'CHAPA_ENABLED=false — Chapa is switched off',
+                'Set CHAPA_ENABLED=true to offer Chapa at checkout'
+            );
+        } elseif ($paymentsEnabled) {
+            $checks[] = self::check(
+                'chapa_enabled',
+                'Chapa gateway',
+                'warn',
+                'CHAPA_SECRET is empty — online payments are unavailable; cash-only checkout remains active',
+                'Add CHAPA_SECRET to enable Chapa, or leave it blank for cash-only'
+            );
+        } else {
+            $checks[] = self::check(
+                'chapa_enabled',
+                'Chapa gateway',
+                'warn',
+                'CHAPA_SECRET is empty — online payments are already switched off',
+                'No action needed for cash-only'
+            );
+        }
 
-        $checks[] = self::check(
-            'chapa_mode',
-            'Chapa mode',
-            $mode === 'test' ? 'warn' : 'ok',
-            $mode === 'test'
-                ? 'TEST mode — no real money moves (sandbox keys detected)'
-                : 'LIVE mode — real charges',
-            $mode === 'test'
-                ? 'For go-live, replace the sandbox keys with the live keys from your Chapa dashboard'
-                : null
-        );
+        if (!$secretConfigured) {
+            $checks[] = self::check(
+                'chapa_mode',
+                'Chapa mode',
+                'warn',
+                'Not applicable — no Chapa secret configured'
+            );
+        } elseif ($mode === 'test') {
+            $checks[] = self::check(
+                'chapa_mode',
+                'Chapa mode',
+                'warn',
+                'TEST mode — no real money moves (sandbox keys detected)',
+                'For go-live, replace the sandbox keys with the live keys from your Chapa dashboard'
+            );
+        } else {
+            $checks[] = self::check('chapa_mode', 'Chapa mode', 'ok', 'LIVE mode — real charges');
+        }
 
-        if ($env === 'production' && $mode === 'test') {
+        if ($env === 'production' && $secretConfigured && $chapaEnabled && $mode === 'test') {
             $checks[] = self::check(
                 'chapa_prod_test_keys',
                 'Production safety',
@@ -117,13 +147,24 @@ final class ConfigStatus
             );
         }
 
-        $checks[] = self::check(
-            'chapa_public_key',
-            'Chapa public key',
-            $public !== '' ? 'ok' : 'warn',
-            $public !== '' ? 'Set' : 'CHAPA_PUBLIC_KEY is empty (only needed for Chapa.js / mobile wallets)',
-            'Copy the public key from the same Chapa dashboard page'
-        );
+        if (!$secretConfigured) {
+            $checks[] = self::check(
+                'chapa_public_key',
+                'Chapa public key',
+                'warn',
+                'Not needed until Chapa is configured'
+            );
+        } elseif ($public !== '') {
+            $checks[] = self::check('chapa_public_key', 'Chapa public key', 'ok', 'Set');
+        } else {
+            $checks[] = self::check(
+                'chapa_public_key',
+                'Chapa public key',
+                'warn',
+                'CHAPA_PUBLIC_KEY is empty (only needed for Chapa.js / mobile wallets)',
+                'Copy the public key from the same Chapa dashboard page'
+            );
+        }
 
         $base = (string) Config::get('chapa.api_base', '');
         $checks[] = self::check(

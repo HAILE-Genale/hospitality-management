@@ -31,9 +31,14 @@ $report = ConfigStatus::report($db instanceof App\Core\Database ? $db : null);
 // Reachability of the gateway itself: can this server talk to Chapa at all?
 $chapa = new App\Services\ChapaGateway();
 $base = Config::get('chapa.api_base');
-if (!$chapa->isConfigured()) {
+$secretConfigured = (string) Config::get('chapa.secret_key', '') !== '';
+$chapaEnabled = (bool) Config::get('chapa.enabled', false);
+if (!$secretConfigured) {
     $gatewayCheck = ['key' => 'chapa_connection', 'label' => 'Chapa connection', 'status' => 'warn',
-        'detail' => 'Not attempted (no secret key)', 'fix' => 'Add CHAPA_SECRET to .env'];
+        'detail' => 'Not attempted (cash-only; no Chapa secret configured)', 'fix' => 'Add CHAPA_SECRET only if you want to enable Chapa'];
+} elseif (!$chapaEnabled) {
+    $gatewayCheck = ['key' => 'chapa_connection', 'label' => 'Chapa connection', 'status' => 'warn',
+        'detail' => 'Not attempted (Chapa is switched off)', 'fix' => 'Set CHAPA_ENABLED=true to enable Chapa'];
 } elseif ($chapa->ping()) {
     $gatewayCheck = ['key' => 'chapa_connection', 'label' => 'Chapa connection', 'status' => 'ok',
         'detail' => 'Reachable at ' . $base, 'fix' => null];

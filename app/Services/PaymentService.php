@@ -65,7 +65,7 @@ class PaymentService
             return Config::get('payments.cash_enabled', true);
         }
         return match (strtolower(trim($name))) {
-            'chapa'                => (new ChapaGateway())->isConfigured(),
+            'chapa'                => Config::get('chapa.enabled', false) && (new ChapaGateway())->isConfigured(),
             'telebirr'             => (new TelebirrGateway())->isConfigured(),
             default                => false,
         };
@@ -80,7 +80,7 @@ class PaymentService
      */
     public static function publicConfig(): array
     {
-        $chapaReady = (new ChapaGateway())->isConfigured();
+        $chapaReady = self::gatewayReady('chapa');
         $inTestMode = Config::get('chapa.mode') === 'test';
 
         $out = [

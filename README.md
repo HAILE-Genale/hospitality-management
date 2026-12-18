@@ -159,13 +159,13 @@ Do this before taking real bookings or payments.
    - Verify with `php scripts/setup_check.php`.
 
 8. **Payments**
-   - Leave Chapa keys blank to run cash-only.
+   - Leave Chapa keys blank to run cash-only; the setup check reports warnings, not errors.
    - For live payments, paste live keys from <https://dashboard.chapa.co> into `CHAPA_SECRET` and `CHAPA_PUBLIC_KEY`.
    - Sandbox keys contain `_TEST`; the app detects them and refuses to present itself as live.
    - Chapa return and callback URLs are derived from `APP_URL`. Only set `CHAPA_RETURN_URL` and `CHAPA_CALLBACK_URL` manually behind a proxy that hides the real address.
 
 9. **Final verification**
-   - `php scripts/setup_check.php` reports no errors.
+   - `php scripts/setup_check.php` reports no errors; warnings are expected for cash-only or sandbox mode.
    - Customer menu and checkout load.
    - Staff login, POS, QR scan, kitchen, delivery and reports load for the correct roles.
    - A test order succeeds with cash.
@@ -192,6 +192,35 @@ Authenticated actions use the PHP session created by the staff login. Customer a
 
 Sandbox test number: `0900123456`, OTP `12345`. No real money moves.
 
+### Simple Chapa integration
+
+No PHP code changes are needed. Chapa is configured entirely from `.env`.
+
+1. Create a Chapa account and copy the API keys from <https://dashboard.chapa.co> → **Settings → API Keys**.
+2. For testing, paste the sandbox keys into `.env`:
+
+   ```env
+   APP_ENV=local
+   APP_URL=https://your-domain.example/hospitality-management/public
+   PAYMENTS_ENABLED=true
+   PAYMENT_DEFAULT_GATEWAY=chapa
+   PAYMENT_CASH_ENABLED=true
+   CHAPA_ENABLED=true
+   CHAPA_PUBLIC_KEY=CHAPUBK_TEST-your-public-key
+   CHAPA_SECRET=CHASECK_TEST-your-secret-key
+   CHAPA_MODE=
+   CHAPA_API_VERSION=
+   CHAPA_API_BASE=
+   ```
+
+3. Run `php scripts/setup_check.php`. `TEST mode` is expected with sandbox keys; no real money moves.
+4. In the customer menu, choose Chapa at checkout, pick a wallet, and complete payment on Chapa's hosted page. The app verifies the payment through the callback before confirming the order.
+5. For launch, replace the sandbox keys with live keys and set `APP_ENV=production`. The setup check must show `LIVE mode` with no errors.
+
+The app sends `return_url` and `callback_url` with every Chapa payment request. They are built from `APP_URL`, so normally the Chapa dashboard needs no webhook setup. Only set `CHAPA_RETURN_URL` and `CHAPA_CALLBACK_URL` manually when a proxy hides the real public address.
+
+If the keys are blank, Chapa is simply not offered and cash checkout continues to work. Test keys are only for sandbox payments; live payments require live keys.
+
 Payment code layout:
 
 - `app/Core/Config.php` loads `.env` and exposes settings by dot-path.
@@ -205,7 +234,7 @@ Secrets, encryption keys and sandbox OTP values are never sent to the browser. `
 
 - **Blank page after deploy:** the built assets are missing or stale. Rebuild in `frontend/` and deploy `public/assets/` again.
 - **Database connection failed:** check `DB_*` in `.env`, then inspect `logs/php_errors.log`.
-- **Payment buttons hidden:** Chapa keys are blank or `PAYMENTS_ENABLED=false`. Run `php scripts/setup_check.php`.
-- **Payment rejected as test:** live mode is active while sandbox keys are configured. Replace the keys with live keys.
+- **Chapa button hidden:** Chapa keys are blank, `CHAPA_ENABLED=false`, or `PAYMENTS_ENABLED=false`. Cash checkout remains available when `PAYMENT_CASH_ENABLED=true`; run `php scripts/setup_check.php`.
+- **Payment rejected as test:** `APP_ENV=production` while sandbox keys are configured. Replace the keys with live keys.
 - **Live QR camera unavailable:** use HTTPS, or use the "Take a photo of the QR" fallback.
 - **Stale UI after deploy:** hard-refresh the browser or clear site data/service worker caches.

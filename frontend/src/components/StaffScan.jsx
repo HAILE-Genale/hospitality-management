@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import {
-  Banknote, Camera, CameraOff, CheckCircle2, CreditCard, Printer,
-  QrCode, RotateCcw, Search, ShieldCheck, XCircle,
+  Banknote, Camera, CameraOff, CheckCircle2, CreditCard, Image as ImageIcon,
+  Printer, QrCode, RotateCcw, Search, ShieldCheck, XCircle,
 } from "lucide-react";
 import { API_BASE } from "../api";
+import { getCameraSupport, openCameraStream, decodeQrFromFile } from "../utils/qrCamera";
 
 const parseMeta = (raw) => {
   if (!raw) return {};
@@ -45,11 +46,13 @@ const StaffScan = () => {
   const [record, setRecord] = useState(null);
   const [method, setMethod] = useState("cash");
   const [marking, setMarking] = useState(false);
+  const [readingPhoto, setReadingPhoto] = useState(false);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const rafRef = useRef(null);
+  const fileRef = useRef(null);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -90,33 +93,52 @@ const StaffScan = () => {
   const startCamera = async () => {
     setCameraError("");
     setError("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Camera is not supported in this browser. Enter the order number below.");
+
+    const support = getCameraSupport();
+    if (!support.usable) {
+      setCameraError(
+        support.hasApi
+          ? "Live camera needs HTTPS. Use “Take a photo” below, or open this site over HTTPS."
+          : "This browser cannot open a live camera. Use “Take a photo” below."
+      );
       return;
     }
+
+    // Show the video before play() — some mobile browsers refuse to play a
+    // hidden or zero-size video element.
+    setScanning(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
+      const stream = await openCameraStream();
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+
+      const video = videoRef.current;
+      if (!video) { stopCamera(); return; }
+      video.srcObject = stream;
+
+      // iOS/Safari can reject play() until metadata has loaded.
+      if (video.readyState < 1) {
+        await new Promise((resolve) => {
+          const done = () => {
+            video.removeEventListener("loadedmetadata", done);
+            resolve();
+          };
+          video.addEventListener("loadedmetadata", done);
+          setTimeout(done, 3000);
+        });
       }
-      setScanning(true);
+      await video.play().catch(() => {});
 
       const tick = () => {
-        const video = videoRef.current;
+        const v = videoRef.current;
         const canvas = canvasRef.current;
-        if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
-          const w = video.videoWidth;
-          const h = video.videoHeight;
+        if (v && canvas && v.readyState === v.HAVE_ENOUGH_DATA) {
+          const w = v.videoWidth;
+          const h = v.videoHeight;
           if (w && h) {
             canvas.width = w;
             canvas.height = h;
             const ctx = canvas.getContext("2d", { willReadFrequently: true });
-            ctx.drawImage(video, 0, 0, w, h);
+            ctx.drawImage(v, 0, 0, w, h);
             const image = ctx.getImageData(0, 0, w, h);
             const code = jsQR(image.data, w, h, { inversionAttempts: "dontInvert" });
             if (code?.data) {
@@ -135,11 +157,31 @@ const StaffScan = () => {
     } catch (e) {
       setCameraError(
         e?.name === "NotAllowedError"
-          ? "Camera permission was denied. Allow camera access, or enter the order number below."
-          : "Could not start the camera. Camera access needs HTTPS or localhost. Enter the order number below."
+          ? "Camera permission was denied. Allow camera access, or use “Take a photo” below."
+          : e?.message || "Could not start the camera. Use “Take a photo” below."
       );
       stopCamera();
     }
+  };
+
+  const scanPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setReadingPhoto(true);
+    setCameraError("");
+    setError("");
+    try {
+      const text = await decodeQrFromFile(file);
+      if (text) {
+        lookup(text);
+      } else {
+        setCameraError("No QR code found in that photo. Fill the frame and try again.");
+      }
+    } catch (e) {
+      setCameraError(e?.message || "Could not read that photo.");
+    }
+    setReadingPhoto(false);
   };
 
   useEffect(() => () => stopCamera(), [stopCamera]);
@@ -286,7 +328,7 @@ const StaffScan = () => {
             <div className="text-xs" style={{ marginTop: 10, color: "var(--warning)", lineHeight: 1.5 }}>{cameraError}</div>
           )}
 
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
             {scanning ? (
               <button className="btn btn-secondary" style={{ width: "100%" }} onClick={stopCamera}>
                 <CameraOff size={16} /> Stop camera
@@ -296,6 +338,24 @@ const StaffScan = () => {
                 <Camera size={16} /> Start camera
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ width: "100%" }}
+              onClick={() => fileRef.current?.click()}
+              disabled={readingPhoto}
+            >
+              {readingPhoto ? <span className="spin" style={{ display: "inline-flex" }}><RotateCcw size={16} /></span> : <ImageIcon size={16} />}
+              {readingPhoto ? "Reading photo…" : "Take a photo of the QR"}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={scanPhoto}
+              style={{ display: "none" }}
+            />
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "18px 0 12px" }}>
